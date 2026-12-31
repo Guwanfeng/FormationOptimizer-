@@ -166,6 +166,7 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 - 未选对手直接点「搜索」会按幸运转轮匹配开始搜索；
 - 已选对手时点「搜索」或「重复」，同时要求对手与幸运转轮都匹配；
 - 没有匹配的战斗在前两个符号不成对时直接跳过，匹配则打完拿奖励；FEVER 期间同样有效（跳过不消耗回合，但 FEVER 持续更久）。
+- 直接点击「幸运转轮」按钮本身也会立刻开始幸运转轮搜索（若已选对手，则同时要求对手与幸运转轮匹配）；搜索进行中点击它可随时开关。
 
 ### 允许浪费
 
@@ -254,10 +255,10 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `ad44d39b3f01e68de09507124478924c180d7f6d27d75cb34f482f729addd55d` |
-| `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` | `2e40dc3a90d6a8c19e466e35e3a613b0b45877a9b74667963741c7c3edfb479c` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `ae9f0bff99a769dd7050afc194974da4ea2d29908e7ce9a67776a5af964b1386` |
+| `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` | `65b7f2d591641f7db95a7f410ee733bbdf258baf1de53bc53e667018792f69ad` |
 
-其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `a6df92596bd536e116e396e96c22bffda2af92761ccd4386a283277b0da484c5`。
+其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `0e5798626f35b4b7ae236b93207d0ddaeaab87fb8f5a09926cef0a8f5ffe60f2`。
 
 ---
 

@@ -280,7 +280,7 @@ export function compactNumber(value){
 export function mountQolAuto(host){
  const settings=loadQolSettings();
  let mods=null,panel=null,button=null,statusEl=null,planBox=null,planList=null,planNote=null,endNote=null,busy=false,pending=null,token=null,disposed=false,timer=null;
- let profile=null,guestRegistry=null,guestCooldown=0,guestDoneSaid=false;
+ let profile=null,profileRetryAt=0,guestRegistry=null,guestCooldown=0,guestDoneSaid=false;
  const next={invite:0,hunt:0,room:0,star:0,favorite:0,gear:0,salvage:0,elixir:0,well:0,guests:0};
  let lastElixirSig="",lastElixirAt=0,statusText="";
  const state=()=>host.state();
@@ -301,7 +301,7 @@ export function mountQolAuto(host){
  // Signature of everything that changes the simulated endgame team damage.
  function profileSignature(){
   const s=state();
-  const units=host.owned().filter(unit=>unit.constellation>0).map(unit=>[unit.id,unit.rare,unit.baseAttack,unit.baseSpeed,unit.baseCritRate,unit.baseCritMult,unit.trait||null,unit.permanentItemUses||{},unit.favoriteSeconds||0,unit.favoriteSecondsRemainder||0,unit.position,unit.element,unit.elementOptions||null,unit.host?.id||null]);
+  const units=host.owned().filter(unit=>unit.constellation>0).map(unit=>[unit.id,unit.rare,unit.baseAttack,unit.baseSpeed,unit.baseCritRate,unit.baseCritMult,unit.trait||null,unit.permanentItemUses||{},Math.floor((Number(unit.favoriteSeconds)||0)/3600),unit.position,unit.element,unit.elementOptions||null,unit.host?.id||null]);
   return JSON.stringify([units,s.relics?.byUnit||null,s.sacraments?.byUnit||null,s.stars?.byUnit||null,s.achievements?.earned||null,s.pinboard||null,s.satellite?.byUnit||null,s.asterism?.units||null,s.room?.lamps||null]);
  }
  function unitPower(unit){
@@ -331,13 +331,15 @@ export function mountQolAuto(host){
   if(!sim||disposed)return false;
   const dps={};let total=0;
   for(const [id,value] of sim){const amount=Math.max(0,Number(value)||0);dps[String(id)]=amount;total+=amount}
-  profile={sig,dps,total,at:Date.now(),fresh:true};
+  profile={sig,dps,total,at:Date.now(),fresh:false};
+  // The simulation takes a few hundred milliseconds; only mark it fresh when nothing changed meanwhile.
+  profile.fresh=profile.sig===profileSignature();
   return true;
  }
  function renderEnd(){
   if(!endNote)return;
   if(!settings.enabled){endNote.textContent=QA_TEXT.off;return}
-  if(!profile||!profile.fresh){endNote.textContent=QA_TEXT.cultivating;return}
+  if(!profile){endNote.textContent=QA_TEXT.cultivating;return}
   const ids=Object.keys(profile.dps||{});
   const top=ids.map(id=>({id,dps:profile.dps[id]})).sort((a,b)=>b.dps-a.dps||(a.id<b.id?-1:a.id>b.id?1:0))[0];
   const share=top&&profile.total>0?" · "+Math.round(top.dps/profile.total*100)+"%":"";
@@ -721,6 +723,7 @@ export function mountQolAuto(host){
  async function tick(){
   if(disposed||!panel)return;
   if(statusEl)statusEl.textContent=statusText||(settings.enabled?QA_TEXT.ready:QA_TEXT.off);
+  renderEnd();
   if(!settings.enabled||busy)return;
   if(host.blocked()||!normal())return;
   const now=Date.now();
@@ -730,9 +733,10 @@ export function mountQolAuto(host){
    // Endgame profile: refresh when the live inputs changed, then allocate resources by it.
    const sig=profileSignature();
    if(profile)profile.fresh=profile.sig===sig;
-   if(!profile?.fresh){
+   if(!profile?.fresh&&now>=profileRetryAt){
     busy=true;
-    try{await ensureCultivation()}catch(error){console.warn("QoL endgame",error)}
+    try{await ensureCultivation();profileRetryAt=0}
+    catch(error){console.warn("QoL endgame",error);profileRetryAt=now+30000}
     finally{busy=false}
     if(disposed)return;
     if(profile){profile.fresh=profile.sig===profileSignature()}
@@ -776,7 +780,10 @@ export function mountQolAuto(host){
   style.textContent=".qa-open{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}"+
    "#qa-panel{position:fixed;inset:auto;margin:0;width:min(410px,96vw);max-height:min(80vh,660px);overflow:auto;padding:12px;color:#f6f7ff;background:#141a2ff5;border:1px solid #7289a4;border-radius:8px;box-shadow:0 12px 34px #000a;font:600 13px/1.35 var(--ui-font,sans-serif);z-index:60;box-sizing:border-box}"+
    "#qa-panel[hidden]{display:none}"+
-   "#qa-panel h3{margin:0 0 8px;font-size:15px;color:#ffdf92}"+
+   "#qa-panel h3{margin:0;font-size:15px;color:#ffdf92}"+
+   ".qa-head{display:flex;align-items:center;gap:8px;margin:0 0 8px}"+
+   ".qa-head h3{flex:1;min-width:0}"+
+   ".qa-close{flex:none;background:#1c2740;color:#f6f7ff;border:1px solid #7289a4;border-radius:4px;font:inherit;font-size:12px;padding:2px 8px;cursor:pointer}"+
    ".qa-end{margin:0 0 6px;padding:6px 8px;border-radius:6px;background:#0f1629aa;border:1px solid #ffdf9244;font-size:12px;color:#ffdf92;font-weight:600;line-height:1.35}"+
    ".qa-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff1a}"+
    ".qa-row.qa-first{border-top:0}"+
@@ -801,10 +808,24 @@ export function mountQolAuto(host){
   document.head.append(style);
   button=make("button","collection-header-button qa-open",QA_TEXT.open);
   button.id="qa-open";button.type="button";button.title=QA_TEXT.panel;
+  button.setAttribute("popovertarget","qa-panel");
   const nav=header.querySelector("nav.archive-commands")||header;
   nav.append(button);
   panel=make("div","");panel.id="qa-panel";panel.popover="auto";panel.setAttribute("role","dialog");panel.setAttribute("aria-label",QA_TEXT.panel);
-  panel.append(make("h3","",QA_TEXT.panel));
+  // Native popovertarget toggles the panel (a click handler would reopen it after light dismiss).
+  panel.addEventListener("beforetoggle",event=>{
+   if(event.newState!=="open")return;
+   const rect=button.getBoundingClientRect();
+   panel.style.left=Math.max(6,Math.min(innerWidth-420,rect.left))+"px";
+   panel.style.top=Math.min(innerHeight-140,rect.bottom+6)+"px";
+  });
+  const head=make("div","qa-head");
+  head.append(make("h3","",QA_TEXT.panel));
+  const closeButton=make("button","qa-close",QA_TEXT.close);closeButton.type="button";
+  closeButton.setAttribute("aria-label",QA_TEXT.close);
+  closeButton.onclick=()=>{try{panel.hidePopover?.()}catch{}};
+  head.append(closeButton);
+  panel.append(head);
   endNote=make("div","qa-end",QA_TEXT.cultivating);
   panel.append(endNote);
   const addRow=(key,label,hint,toggleKey)=>{
@@ -860,13 +881,6 @@ export function mountQolAuto(host){
   statusEl=make("div","qa-status",QA_TEXT.ready);
   panel.append(statusEl);
   document.body.append(panel);
-  button.onclick=()=>{
-   if(panel.matches(":popover-open")){panel.hidePopover();return}
-   const rect=button.getBoundingClientRect();
-   panel.style.left=Math.max(6,Math.min(innerWidth-420,rect.left))+"px";
-   panel.style.top=Math.min(innerHeight-140,rect.bottom+6)+"px";
-   panel.showPopover();
-  };
   renderPlan();
   renderEnd();
   return true;

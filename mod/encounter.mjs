@@ -217,9 +217,16 @@ export function mountEncounterSearch(host){
  };
  repeat.onclick=()=>{auto=!auto;control.setRepeat(auto)};
  reel.onclick=()=>{
-   const next=control.active?!control.reel:!reelOn;
-   reelOn=next;saveReel(next);
-   if(control.active)control.setReel(next);
+   if(control.active){
+    const next=!control.reel;
+    reelOn=next;saveReel(next);
+    control.setReel(next);
+    paint();
+    return;
+   }
+   // Idle: the Reel button starts a Lucky Reel search at once (chosen opponents optional, like before).
+   reelOn=true;saveReel(true);
+   control.start([...selected],auto,true);
    paint();
  };
  host.button.addEventListener("click",()=>{if(control.active&&!control.reel)control.stop()},true);
