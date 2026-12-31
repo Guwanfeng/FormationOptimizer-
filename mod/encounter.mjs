@@ -119,7 +119,9 @@ export function mountEncounterSearch(host){
  const faces=createFaceThumbs({cardOf:id=>({url:host.unit(id)?.fileUrl||""})});
  const saved=localStorage.getItem("saEncounterTargets")??localStorage.getItem("saEncounterTarget")??"";
  const selected=new Set(saved.split(",").filter(id=>id&&host.unit(id)).slice(0,3));
- let auto=false,useReel=false,items=[],last="";
+ let auto=false,reelOn=true,items=[],last="";
+ try{reelOn=localStorage.getItem("saReel")!=="0"}catch{}
+ const saveReel=on=>{try{localStorage.setItem("saReel",on?"1":"0")}catch{}};
  const names={idle:"目标",searching:"搜索中",found:"已找到",fighting:"战斗中",reel:"幸运转轮匹配",results:"结算中",paused:"等待中",gate:"恶魔之门",special:"已停止",unavailable:"不可用",stalled:"已停止"};
  const label=(el,u,detail)=>{
    const pic=add(el,"span","es-face",u?"":"✦");
@@ -127,8 +129,8 @@ export function mountEncounterSearch(host){
    const desc=add(el,"span","es-copy");
    add(desc,"small","",detail);add(desc,"strong","",u?.name||"角色");
  };
- function paint({target="",phase="idle",skips=0,reel:reelOn=false}={}){
-   useReel=reelOn;
+ function paint({target="",phase="idle",skips=0,reel:reelActive=false}={}){
+   const useReel=target?reelActive:reelOn;
    const ids=[...selected], enemy=host.state().currentEnemy?.id;
    const match=["found","fighting","reel"].includes(phase)&&selected.has(enemy);
    const u=host.unit(match?enemy:ids[0]);
@@ -209,13 +211,16 @@ export function mountEncounterSearch(host){
  };
  run.onclick=()=>{
    if(control.active){control.stop();return}
-   if(!selected.size||!host.pool().some(u=>selected.has(u.id))){open();return}
-   control.start([...selected],auto);
+   if(!selected.size){if(reelOn)control.start([],auto,true);else open();return}
+   if(!host.pool().some(u=>selected.has(u.id))){open();return}
+   control.start([...selected],auto,reelOn);
  };
  repeat.onclick=()=>{auto=!auto;control.setRepeat(auto)};
  reel.onclick=()=>{
-   if(control.active)control.setReel(!control.reel);
-   else control.start([...selected],auto,true);
+   const next=control.active?!control.reel:!reelOn;
+   reelOn=next;saveReel(next);
+   if(control.active)control.setReel(next);
+   paint();
  };
  host.button.addEventListener("click",()=>{if(control.active&&!control.reel)control.stop()},true);
  window.addEventListener("keydown",event=>{

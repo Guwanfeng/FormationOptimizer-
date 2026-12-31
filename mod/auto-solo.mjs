@@ -1,6 +1,6 @@
 import {soloAllIds,soloAllOpen,soloReach,SOLO_ALL} from "../systems/satellite-all.js";
 import {isSpecialUnit,raidMemberIds,satelliteBest,satelliteDefinition,satelliteEquipped} from "../systems/satellite.js";
-import {endgameSnapshot,endgameUnit,prepareTemplates,cachedTemplate,powerOf as templatePower,keepCollectionSetting,setKeepCollection} from "./endgame.mjs";
+import {cultivationState,prepareTemplates,cachedTemplate,templateFor} from "./endgame.mjs";
 const interval=300;
 
 // Sends characters against the Satellite Angels one by one, through the game's own start function.
@@ -154,27 +154,35 @@ export function mountAutoSolo(host,attempt=0){
 // ============================================================================
 // QoL automation. Mounted from runtime.js through mountQolAuto(host).
 // Pure planners are exported for tests; every game change goes through host.
+// Endgame cultivation: resources (elixirs, favorite, room plates/CDs, star
+// observation, hunt slots, invitations) are allocated by simulated endgame
+// team damage: Lv 999, zenith panel, best Q7 gear template, current collection.
 // ============================================================================
 const QA_KEY="saQolAuto";
 export const QA_ELIXIRS=["attack_up","speed_up","crit_rate_up","crit_mult_up"];
 export const QA_HUNT_ORDER=["star","relic","sacrament","pin","sticker","plate","cd","lamp"];
+export const QA_GUEST_PLACES=["window","rack","pouf"];
 const QA_ELIXIR_SECONDS=35;
+const QA_SIM_SLICE_MS=15;
 
 const QA_TEXT={
  panel:"QoL 自动化",open:"自动化",close:"关闭",
  master:"启用自动化",masterHint:"以下所有功能的总开关。弹窗、抽卡演出或离线结算期间会自动暂停。",
- invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择终局模板战力最高的伙伴。",
+ invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择终局伤害贡献最高的伙伴。",
  gear:"全员推荐装备",gearHint:"为所有伙伴换上当前可用的最佳装备。不会卸下专属装备。",
  salvage:"分解装备",salvageHint:"分解所选品质及以下、未受保护的装备。已装备、已锁定、重铸中、专属和 Q7 装备不会被分解。",
- elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存分配到模拟全队伤害最高的方案上。",
+ elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存分配到模拟终局全队伤害最高的方案上（Lv 999、天顶面板、各自最佳 Q7 装备模板、当前收藏加成）。",
  elixirRun:"计算并分配",elixirApply:"应用分配",elixirCancel:"放弃",
- room:"布置房间",roomHint:"把签名铭牌挂进画框（最爱放在中央），收集目标的 CD 放入播放机和播放列表。",
- star:"观测星球",starHint:"观测收集目标；目标没有可观测星球时观测最爱。",
- favorite:"设置最爱",favoriteHint:"把终局模板战力最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局模板战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
- quality:"≤Q",unread:"含未读（NEW）",elixirMode:{now:"当前",endgame:"Lv 999",endgameGear:"Lv 999 + 最佳装备"},
- keep:"终局保留收藏加成",keepHint:"终局评估时保留你当前的收藏品、星球、房间、徽章、成就和卫星加成。关闭则清空，只按角色自身面板和最佳装备计算。",
+ room:"布置房间",roomHint:"按终局伤害贡献分配房间资源：贡献最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按贡献排序。",
+ star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且终局贡献最高的伙伴。",
+ favorite:"设置最爱",favoriteHint:"把终局伤害贡献最高的伙伴设为最爱。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局伤害贡献排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ guests:"自动刷房间访客",guestsHint:"依次切换并记录所有缺失的房间访客画面（窗边、CD 架、蒲团），直到访客图鉴收集完整。只在主界面空闲时自动进行，弹窗或打开房间时自动暂停。",
+ quality:"≤Q",unread:"含未读（NEW）",
  templateWorking:"正在准备终局模板",
+ cultivating:"正在计算终局伤害…",
+ endTotal:"终局全队伤害",endTop:"最高贡献",endNote:"终局培养",
+ guestsDone:"房间访客已全部记录",guestsProgress:"房间访客：已记录 {done} / {total} · 剩余 {left}",
  kinds:{star:"星球",relic:"秘宝",sacrament:"秘迹",pin:"徽章",sticker:"贴纸",plate:"铭牌",cd:"CD",lamp:"灯"},
  items:{attack_up:"攻击",speed_up:"速度",crit_rate_up:"暴击率",crit_mult_up:"暴击倍率"},
  idle:"等待中",ready:"空闲",paused:"已暂停",off:"自动化已关闭",
@@ -188,11 +196,10 @@ const QA_TEXT={
 export function loadQolSettings(storage=globalThis.localStorage){
  let raw={};
  try{raw=JSON.parse(storage?.getItem(QA_KEY)||"{}")||{}}catch{raw={}}
- const defaults={enabled:true,invite:true,gear:true,salvage:true,salvageQ:3,salvageUnread:true,elixir:false,elixirMode:"endgame",room:true,star:true,favorite:true,hunt:true};
+ const defaults={enabled:true,invite:true,gear:true,salvage:true,salvageQ:3,salvageUnread:true,elixir:false,room:true,star:true,favorite:true,hunt:true,guests:true};
  const settings={...defaults};
  for(const key of Object.keys(defaults))if(typeof raw[key]===typeof defaults[key])settings[key]=raw[key];
  settings.salvageQ=Math.max(1,Math.min(6,Math.round(Number(settings.salvageQ)||3)));
- if(!["now","endgame","endgameGear"].includes(settings.elixirMode))settings.elixirMode="endgame";
  return settings;
 }
 export function saveQolSettings(settings,storage=globalThis.localStorage){
@@ -205,7 +212,7 @@ export function lv1Power(stats){
  const mult=Number.isFinite(Number(stats?.critMult))?Number(stats.critMult):3;
  return attack*speed*(1+crit/100*(mult-1));
 }
-// Hunt slots: characters missing signature gear (no signature and no Q6 in that slot) come first, then lower rarity, then power.
+// Hunt slots: characters missing signature gear (no signature and no Q6 in that slot) come first, then lower rarity, then endgame damage contribution.
 // The collection target is the first of them that still misses a collection kind.
 export function planHunts(entries,limit){
  const ordered=entries.filter(entry=>(entry.kinds&&entry.kinds.length>0)||entry.missingSignature).sort((a,b)=>
@@ -217,8 +224,8 @@ export function planHunts(entries,limit){
  if(target&&kind&&!slots.includes(target.id)){slots.unshift(target.id);if(slots.length>Math.max(1,limit))slots.pop()}
  return {slots,target:target&&kind?{unitId:target.id,kind}:null};
 }
-// Room: the favorite takes the centre plate, the rest follow by Lv1 power.
-// The CD player follows the collection target when possible.
+// Room: the favorite takes the centre plate and the next contributors follow by endgame damage.
+// The CD player follows the collection target when possible, then the favorite.
 export function planRoom(room,entries,{favoriteId=null,targetId=null}={}){
  const plates=room?.plates||{},cds=room?.cds||{};
  const sorted=entries.slice().sort((a,b)=>(b.power-a.power)||(a.id<b.id?-1:a.id>b.id?1:0));
@@ -232,6 +239,19 @@ export function planRoom(room,entries,{favoriteId=null,targetId=null}={}){
  const rack=Array.from({length:18},(_,slot)=>cdIds[slot]||null);
  const playlist=cdIds.slice(0,5);
  return {wall,player:cdIds[0]||null,rack,playlist};
+}
+// Room visitors: every owned character with guest pictures can appear at window / rack / pouf.
+// Returns the pictures that are still missing from the guest album, in a stable order.
+export function planGuestVisits(room,units,registry){
+ const list=Array.isArray(units)?units:Object.values(units||{});
+ const out=[];
+ for(const card of Object.keys(registry||{})){
+  const places=registry[card]||{};
+  const unit=list.find(who=>String(who?.id||"").endsWith("-"+card)&&Number(who?.constellation)>0);
+  if(!unit)continue;
+  for(const place of QA_GUEST_PLACES)if(Object.hasOwn(places,place)&&!room?.guests?.[unit.id]?.[place])out.push({unitId:unit.id,card,place});
+ }
+ return out;
 }
 // Relative damage gain of one more elixir, from the character's base stats in the evaluated state.
 export function elixirMarginals(unit,base){
@@ -248,14 +268,23 @@ export function elixirMarginals(unit,base){
   crit_mult_up:0.01*(crit/100)/factor
  };
 }
+// Compact number for the endgame summary (B / M / K).
+export function compactNumber(value){
+ const n=Math.max(0,Number(value)||0);
+ if(n>=1e9)return (n/1e9).toFixed(2)+"B";
+ if(n>=1e6)return (n/1e6).toFixed(2)+"M";
+ if(n>=1e3)return (n/1e3).toFixed(2)+"K";
+ return String(Math.round(n));
+}
 
 export function mountQolAuto(host){
  const settings=loadQolSettings();
- let mods=null,panel=null,button=null,statusEl=null,planBox=null,planList=null,planNote=null,busy=false,pending=null,token=null,disposed=false,timer=null,elapsed={};
- let templateJob=null;
- const next={invite:0,hunt:0,room:0,star:0,favorite:0,gear:0,salvage:0,elixir:0,well:0,inviteScan:0};
- let lastElixirSig="",lastElixirAt=0,statusText="",statusKey="",shownPlan="";
+ let mods=null,panel=null,button=null,statusEl=null,planBox=null,planList=null,planNote=null,endNote=null,busy=false,pending=null,token=null,disposed=false,timer=null;
+ let profile=null,guestRegistry=null,guestCooldown=0,guestDoneSaid=false;
+ const next={invite:0,hunt:0,room:0,star:0,favorite:0,gear:0,salvage:0,elixir:0,well:0,guests:0};
+ let lastElixirSig="",lastElixirAt=0,statusText="";
  const state=()=>host.state();
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const systems=async()=>{
   if(mods)return mods;
   const [inv,equip,advisor,outlook,sig,cs,room,stars,challenge,well]=await Promise.all([
@@ -268,19 +297,51 @@ export function mountQolAuto(host){
  };
  const nameOf=id=>state().units?.[id]?.name||id;
  function say(text){statusText=text||"";if(statusEl)statusEl.textContent=text||(settings.enabled?QA_TEXT.ready:QA_TEXT.off)}
- function endgamePower(unit){
-  try{return templatePower(unit)}catch{return lv1Power(host.levelOne(unit))}
+ // ---- endgame cultivation profile ----
+ // Signature of everything that changes the simulated endgame team damage.
+ function profileSignature(){
+  const s=state();
+  const units=host.owned().filter(unit=>unit.constellation>0).map(unit=>[unit.id,unit.rare,unit.baseAttack,unit.baseSpeed,unit.baseCritRate,unit.baseCritMult,unit.trait||null,unit.permanentItemUses||{},unit.favoriteSeconds||0,unit.favoriteSecondsRemainder||0,unit.position,unit.element,unit.elementOptions||null,unit.host?.id||null]);
+  return JSON.stringify([units,s.relics?.byUnit||null,s.sacraments?.byUnit||null,s.stars?.byUnit||null,s.achievements?.earned||null,s.pinboard||null,s.satellite?.byUnit||null,s.asterism?.units||null,s.room?.lamps||null]);
  }
+ function unitPower(unit){
+  const id=String(unit?.id);
+  if(profile?.fresh&&profile.dps&&Number.isFinite(profile.dps[id]))return profile.dps[id];
+  try{return templateFor(unit).power}catch{return lv1Power(host.levelOne(unit))}
+ }
+ function endgamePower(unit){return unitPower(unit)}
  function ownedEntries(){
-  const list=host.owned().filter(unit=>unit.constellation>0);
-  let ready=true;
-  const entries=list.map(unit=>{
-   let entry=null;
-   try{entry=cachedTemplate(unit)}catch{entry=null}
-   if(!entry||!Number.isFinite(entry.power))ready=false;
-   return {unit,entry};
-  });
-  return entries.map(({unit,entry})=>({id:unit.id,rare:unit.rare,power:ready?entry.power:lv1Power(host.levelOne(unit)),unit}));
+  return host.owned().filter(unit=>unit.constellation>0).map(unit=>({id:unit.id,rare:unit.rare,power:unitPower(unit),unit}));
+ }
+ async function ensureCultivation(){
+  if(disposed)return false;
+  const units=host.owned().filter(unit=>unit.constellation>0);
+  if(!units.length){profile=null;return false}
+  const missing=units.some(unit=>{try{return !cachedTemplate(unit)}catch{return false}});
+  if(missing){
+   if(endNote)endNote.textContent=QA_TEXT.cultivating;
+   await prepareTemplates(units,{cancelled:()=>disposed,storage:localStorage});
+   if(disposed)return false;
+  }
+  const sig=profileSignature();
+  if(profile?.sig===sig){profile.fresh=true;return true}
+  if(endNote)endNote.textContent=QA_TEXT.cultivating;
+  const evalState=cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
+  const sim=await host.dps(evalState,QA_ELIXIR_SECONDS,{samples:1},{getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses},{sliceMs:QA_SIM_SLICE_MS,cancelled:()=>disposed});
+  if(!sim||disposed)return false;
+  const dps={};let total=0;
+  for(const [id,value] of sim){const amount=Math.max(0,Number(value)||0);dps[String(id)]=amount;total+=amount}
+  profile={sig,dps,total,at:Date.now(),fresh:true};
+  return true;
+ }
+ function renderEnd(){
+  if(!endNote)return;
+  if(!settings.enabled){endNote.textContent=QA_TEXT.off;return}
+  if(!profile||!profile.fresh){endNote.textContent=QA_TEXT.cultivating;return}
+  const ids=Object.keys(profile.dps||{});
+  const top=ids.map(id=>({id,dps:profile.dps[id]})).sort((a,b)=>b.dps-a.dps||(a.id<b.id?-1:a.id>b.id?1:0))[0];
+  const share=top&&profile.total>0?" · "+Math.round(top.dps/profile.total*100)+"%":"";
+  endNote.textContent=QA_TEXT.endNote+QA_TEXT.only+QA_TEXT.endTotal+" "+compactNumber(profile.total)+QA_TEXT.only+QA_TEXT.endTop+" "+(top?nameOf(top.id):QA_TEXT.none)+share;
  }
  function normal(){const s=state();return s.battleMode==="normal"&&!s.endingOpen&&!s.challengeSelecting}
 
@@ -391,6 +452,66 @@ export function mountQolAuto(host){
   say(QA_TEXT.starDone+(want?nameOf(want):QA_TEXT.none));
   return true;
  }
+ // ---- room visitors ----
+ async function loadGuestRegistry(){
+  if(guestRegistry)return guestRegistry;
+  try{const module=await import("../ui/room-guests.generated.js");guestRegistry=module.ROOM_GUESTS||null}catch(error){console.warn("QoL room guests",error);guestRegistry=null}
+  return guestRegistry;
+ }
+ function guestMissing(){
+  if(!guestRegistry)return [];
+  return planGuestVisits(state().room,host.owned(),guestRegistry);
+ }
+ function guestDialog(){return document.getElementById?.("room")||null}
+ async function waitForGuest(dialog,visit){
+  const seen=()=>Boolean(state().room?.guests?.[visit.unitId]?.[visit.place]);
+  if(seen())return true;
+  for(let waited=0;waited<3000;waited+=40){
+   if(disposed||!settings.guests||!dialog.open)return false;
+   await delay(40);
+   if(seen())return true;
+  }
+  return false;
+ }
+ // Shows every missing guest picture through the room's own "room-next-guest" hook, one at a time.
+ // The room stays open for the whole pass; the game records each guest when its picture loads.
+ async function runGuestFarm(){
+  if(busy||disposed||!settings.guests)return false;
+  if(!guestRegistry&&!(await loadGuestRegistry()))return false;
+  if(!host.roomOpen||!host.roomIsOpen||!host.roomClose)return false;
+  const missing=guestMissing();
+  if(!missing.length){if(!guestDoneSaid){guestDoneSaid=true;say(QA_TEXT.guestsDone)}return false}
+  guestDoneSaid=false;
+  busy=true;
+  let opened=false,previousPace=null,recorded=0;
+  try{
+   const weOpened=!host.roomIsOpen();
+   if(weOpened){host.roomOpen();opened=true;for(let i=0;i<20&&!host.roomIsOpen();i++)await delay(50)}
+   if(!host.roomIsOpen())return false;
+   const dialog=guestDialog();
+   if(!dialog?.open)return false;
+   // The game's own fast pace (4 s per guest, no fade): a safe fallback if a forced picture fails.
+   try{previousPace=Boolean(host.roomGuestPaceFast?.());host.roomGuestPace?.(true)}catch{}
+   const total=missing.length;
+   for(const visit of missing){
+    if(disposed||!settings.guests||!dialog.open||!host.roomIsOpen())break;
+    dialog.dispatchEvent(new CustomEvent("room-next-guest",{detail:{card:visit.card,place:visit.place}}));
+    if(await waitForGuest(dialog,visit))recorded++;
+    await delay(30);
+   }
+   // Report against the album, including anything else the game showed meanwhile.
+   const left=guestMissing().length;
+   const nowRecorded=Math.max(0,total-left);
+   if(recorded||nowRecorded)say(QA_TEXT.guestsProgress.replace("{done}",String(nowRecorded)).replace("{total}",String(total)).replace("{left}",String(left)));
+  }catch(error){console.warn("QoL room guests",error)}
+  finally{
+   try{if(previousPace!==null&&previousPace!==Boolean(host.roomGuestPaceFast?.()))host.roomGuestPace?.(previousPace)}catch{}
+   if(opened){try{host.roomClose?.()}catch{}}
+   busy=false;
+  }
+  if(!recorded)guestCooldown=Date.now()+60000;
+  return recorded>0;
+ }
  // ---- gear recommendation ----
  const placeOf=unit=>{
   const situation=who=>({base:host.baseStats(who),favorite:host.favoriteOf(who),row:host.rowBonusOf(who),support:host.support(who.id),supportRate:host.supportRate(who.id)||0,elements:host.elementsAround(who)});
@@ -458,29 +579,18 @@ export function mountQolAuto(host){
   return {inventory,total};
  }
  function inventorySignature(){const {inventory}=inventoryNow();return QA_ELIXIRS.map(id=>inventory[id]).join("|")}
- function buildEval(mode){
-  if(mode==="endgame"){
-   const evalState=host.snapshotState();
-   for(const id of Object.keys(evalState.units))evalState.units[id]=endgameUnit(evalState.units[id]);
-   return {evalState,mode};
-  }
-  if(mode==="endgameGear"){
-   const evalState=endgameSnapshot({state:host.snapshotState()},{keepCollection:keepCollectionSetting(localStorage)}).state;
-   return {evalState,mode};
-  }
-  return {evalState:host.snapshotState(),mode};
+ function cultivationNow(){
+  return cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
  }
- async function computeElixirPlan(mode,ctrl,onStep){
+ async function computeElixirPlan(ctrl,onStep){
   const m=await systems();
   const {inventory,total}=inventoryNow();
   if(!total)return null;
-  if(mode==="endgameGear"){
-   onStep?.(QA_TEXT.templateWorking);
-   const units=Object.values(host.snapshotState().units||{});
-   await prepareTemplates(units,{onProgress:(done,count)=>onStep?.(QA_TEXT.templateWorking+" "+done+" / "+count),cancelled:()=>ctrl.cancelled()});
-   if(ctrl.cancelled())return null;
-  }
-  const {evalState}=buildEval(mode);
+  onStep?.(QA_TEXT.templateWorking);
+  const units=Object.values(host.snapshotState().units||{});
+  await prepareTemplates(units,{onProgress:(done,count)=>onStep?.(QA_TEXT.templateWorking+" "+done+" / "+count),cancelled:()=>ctrl.cancelled(),storage:localStorage});
+  if(ctrl.cancelled())return null;
+  const evalState=cultivationNow();
   const control={sliceMs:15,cancelled:()=>ctrl.cancelled()};
   const helpers={getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses};
   const runSim=target=>host.dps(target,QA_ELIXIR_SECONDS,{samples:1},helpers,control);
@@ -548,7 +658,7 @@ export function mountQolAuto(host){
     remaining[type]-=best.amount;
    }
   }
-  return {mode,inventory,alloc};
+  return {inventory,alloc};
  }
  function planLines(plan){
   const lines=[];
@@ -572,7 +682,7 @@ export function mountQolAuto(host){
   for(const [id,byType] of Object.entries(plan.alloc||{}))for(const type of QA_ELIXIRS)if(byType[type]>0)list.push([id,type,byType[type]]);
   if(!list.length)return 0;
   const applied=host.applyElixirs(list)||0;
-  if(applied)say(QA_TEXT.elixirDone+applied.toLocaleString("en"));
+  if(applied){if(profile)profile.fresh=false;say(QA_TEXT.elixirDone+applied.toLocaleString("en"))}
   return applied;
  }
  async function runElixirManual(){
@@ -584,7 +694,7 @@ export function mountQolAuto(host){
   try{
    pending=null;renderPlan();
    say(QA_TEXT.elixirWorking);
-   const plan=await computeElixirPlan(settings.elixirMode,{cancelled:()=>token.cancelled||disposed},text=>say(text));
+   const plan=await computeElixirPlan({cancelled:()=>token.cancelled||disposed},text=>say(text));
    if(disposed)return;
    if(plan&&planLines(plan).length){pending=plan;renderPlan();say(QA_TEXT.planHead)}
    else say(QA_TEXT.elixirNothing);
@@ -600,7 +710,7 @@ export function mountQolAuto(host){
   lastElixirSig=signature;lastElixirAt=now;
   busy=true;token={cancelled:false};
   try{
-   const plan=await computeElixirPlan(settings.elixirMode,{cancelled:()=>token.cancelled||disposed||!settings.elixir},text=>say(text));
+   const plan=await computeElixirPlan({cancelled:()=>token.cancelled||disposed||!settings.elixir},text=>say(text));
    if(plan&&planLines(plan).length&&settings.elixir&&!disposed)applyPlan(plan);
    return true;
   }catch(error){console.warn("QoL auto elixir",error);return false}
@@ -617,11 +727,18 @@ export function mountQolAuto(host){
   try{
    if(!mods)await systems();
    if(disposed||busy)return;
-   if(!templateJob){
-    const units=host.owned().filter(unit=>unit.constellation>0);
-    const missing=units.some(unit=>{try{return !cachedTemplate(unit)}catch{return false}});
-    if(missing)templateJob=prepareTemplates(units,{cancelled:()=>disposed}).catch(()=>null).finally(()=>{templateJob=null});
+   // Endgame profile: refresh when the live inputs changed, then allocate resources by it.
+   const sig=profileSignature();
+   if(profile)profile.fresh=profile.sig===sig;
+   if(!profile?.fresh){
+    busy=true;
+    try{await ensureCultivation()}catch(error){console.warn("QoL endgame",error)}
+    finally{busy=false}
+    if(disposed)return;
+    if(profile){profile.fresh=profile.sig===profileSignature()}
+    renderEnd();
    }
+   if(busy)return;
    if(settings.elixir&&now>=next.well){
     next.well=now+60000;
     const taken=host.takeWell();
@@ -632,6 +749,11 @@ export function mountQolAuto(host){
    if(settings.hunt&&now>=next.hunt){next.hunt=now+2000;doHunt()}
    if(settings.room&&now>=next.room){next.room=now+3000;doRoom()}
    if(settings.star&&now>=next.star){next.star=now+3000;doStar()}
+   if(busy)return;
+   if(settings.guests&&now>=next.guests&&now>=guestCooldown){
+    next.guests=now+2000;
+    await runGuestFarm();
+   }
    if(busy)return;
    if(settings.salvage&&now>=next.salvage){next.salvage=now+30000;doSalvage()}
    if(settings.elixir&&now>=next.elixir){
@@ -655,6 +777,7 @@ export function mountQolAuto(host){
    "#qa-panel{position:fixed;inset:auto;margin:0;width:min(410px,96vw);max-height:min(80vh,660px);overflow:auto;padding:12px;color:#f6f7ff;background:#141a2ff5;border:1px solid #7289a4;border-radius:8px;box-shadow:0 12px 34px #000a;font:600 13px/1.35 var(--ui-font,sans-serif);z-index:60;box-sizing:border-box}"+
    "#qa-panel[hidden]{display:none}"+
    "#qa-panel h3{margin:0 0 8px;font-size:15px;color:#ffdf92}"+
+   ".qa-end{margin:0 0 6px;padding:6px 8px;border-radius:6px;background:#0f1629aa;border:1px solid #ffdf9244;font-size:12px;color:#ffdf92;font-weight:600;line-height:1.35}"+
    ".qa-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff1a}"+
    ".qa-row.qa-first{border-top:0}"+
    ".qa-label{flex:1;min-width:0;display:grid;gap:1px}"+
@@ -682,6 +805,8 @@ export function mountQolAuto(host){
   nav.append(button);
   panel=make("div","");panel.id="qa-panel";panel.popover="auto";panel.setAttribute("role","dialog");panel.setAttribute("aria-label",QA_TEXT.panel);
   panel.append(make("h3","",QA_TEXT.panel));
+  endNote=make("div","qa-end",QA_TEXT.cultivating);
+  panel.append(endNote);
   const addRow=(key,label,hint,toggleKey)=>{
    const row=make("div","qa-row");
    const control=make("button","qa-switch");control.type="button";control.setAttribute("role","switch");
@@ -691,7 +816,7 @@ export function mountQolAuto(host){
    const extra=make("div","qa-extra");extra.hidden=true;panel.append(extra);
    const field=toggleKey||key;
    const paint=()=>{control.setAttribute("aria-checked",String(Boolean(settings[field])));control.setAttribute("aria-label",label)};
-   control.onclick=()=>{settings[field]=!settings[field];saveQolSettings(settings);paint();if(field==="gear"&&!settings.gear)next.gear=Date.now()+60000;if(field==="elixir"&&settings.elixir){lastElixirSig="";lastElixirAt=0}};
+   control.onclick=()=>{settings[field]=!settings[field];saveQolSettings(settings);paint();if(field==="gear"&&!settings.gear)next.gear=Date.now()+60000;if(field==="elixir"&&settings.elixir){lastElixirSig="";lastElixirAt=0}if(field==="guests"&&settings.guests){guestCooldown=0;next.guests=0}};
    paint();
    return {row,extra,control};
   };
@@ -701,6 +826,7 @@ export function mountQolAuto(host){
   addRow("hunt",QA_TEXT.hunt,QA_TEXT.huntHint);
   addRow("room",QA_TEXT.room,QA_TEXT.roomHint);
   addRow("star",QA_TEXT.star,QA_TEXT.starHint);
+  addRow("guests",QA_TEXT.guests,QA_TEXT.guestsHint);
   addRow("gear",QA_TEXT.gear,QA_TEXT.gearHint);
   addRow("salvage",QA_TEXT.salvage,QA_TEXT.salvageHint).extra.hidden=false;
   const salvageExtra=panel.children[panel.children.length-1];
@@ -717,22 +843,9 @@ export function mountQolAuto(host){
   salvageExtra.append(unreadLabel);
   addRow("elixir",QA_TEXT.elixir,QA_TEXT.elixirHint).extra.hidden=false;
   const elixirExtra=panel.children[panel.children.length-1];
-  const modeSelect=document.createElement("select");modeSelect.setAttribute("aria-label",QA_TEXT.elixir);
-  for(const key of ["now","endgame","endgameGear"]){const option=document.createElement("option");option.value=key;option.textContent=QA_TEXT.elixirMode[key];modeSelect.append(option)}
-  modeSelect.value=settings.elixirMode;
-  modeSelect.onchange=()=>{settings.elixirMode=modeSelect.value;saveQolSettings(settings);pending=null;renderPlan()};
   const runButton=make("button","qa-btn qa-primary",QA_TEXT.elixirRun);runButton.type="button";
   runButton.onclick=()=>{void runElixirManual()};
-  elixirExtra.append(modeSelect,runButton);
-  {
-   const row=make("div","qa-row");
-   const control=make("button","qa-switch");control.type="button";control.setAttribute("role","switch");
-   const text=make("span","qa-label");text.append(make("strong","",QA_TEXT.keep),make("small","",QA_TEXT.keepHint));
-   row.append(control,text);panel.append(row);
-   const paint=()=>{const on=keepCollectionSetting(localStorage);control.setAttribute("aria-checked",String(on));control.setAttribute("aria-label",QA_TEXT.keep)};
-   control.onclick=()=>{setKeepCollection(!keepCollectionSetting(localStorage),localStorage);paint()};
-   paint();
-  }
+  elixirExtra.append(runButton);
   planBox=make("div","qa-plan");planBox.hidden=true;
   planNote=make("div","qa-note",QA_TEXT.planHead);
   planList=make("ul","");
@@ -755,6 +868,7 @@ export function mountQolAuto(host){
    panel.showPopover();
   };
   renderPlan();
+  renderEnd();
   return true;
  }
  let attempts=0;
@@ -766,5 +880,5 @@ export function mountQolAuto(host){
  }
  window.addEventListener("pagehide",()=>{disposed=true;if(timer)clearInterval(timer);if(token)token.cancelled=true;panel?.remove();button?.remove()},{once:true});
  start();
- return {settings,get busy(){return busy},get tick(){return tick},stop(){disposed=true;if(timer)clearInterval(timer);if(token)token.cancelled=true}};
+ return {settings,get busy(){return busy},get tick(){return tick},get profile(){return profile},get endNote(){return endNote},get status(){return statusText},stop(){disposed=true;if(timer)clearInterval(timer);if(token)token.cancelled=true}};
 }

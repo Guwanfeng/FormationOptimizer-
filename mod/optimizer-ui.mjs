@@ -4,7 +4,6 @@ import {goalLabel} from "./goals.mjs";
 import {attachLive} from "./live-ui.mjs";
 import {inspectAchievements} from "./achievements.mjs";
 import {runOptimizer,parseRuns} from "./optimizer.mjs";
-import {endgameSnapshot,prepareTemplates,keepCollectionSetting,setKeepCollection} from "./endgame.mjs";
 
 const css=document.createElement("link");
 css.rel="stylesheet";
@@ -71,40 +70,6 @@ export function mountOptimizer(host){
     waste.title="开启后，深度优化会接受带「浪费的对象」的编队；关闭时保持原规则：所有方案必须零浪费。";
   }
   refreshWaste();
-  const useEndgame=()=>localStorage.getItem("optimizerEndgame")==="true";
-  let templateJob=null;
-  const templateListeners=[];
-  const endgameUnits=()=>{const s=host.snapshot().state;return [...Object.values(s.units||{}),...Object.values(s.lodgers||{})]};
-  function ensureTemplates(onProgress){
-    if(onProgress)templateListeners.push(onProgress);
-    if(!templateJob){
-      templateJob=prepareTemplates(endgameUnits(),{onProgress:(done,total)=>{
-        if(useEndgame()&&templateJob)endgame.textContent="终局面板 · "+done+" / "+total;
-        for(const fn of templateListeners)try{fn(done,total)}catch{}
-      }}).catch(()=>null).finally(()=>{templateJob=null;templateListeners.length=0;refreshEndgame()});
-    }
-    return templateJob;
-  }
-  function refreshEndgame(){
-    const on=useEndgame(),keep=keepCollectionSetting(localStorage);
-    endgame.textContent=on?(templateJob?"终局面板 · 准备中…":"终局面板 · 开"):"终局面板 · 关";
-    endgame.setAttribute("aria-pressed",String(on));
-    endgame.title="开启后按终局状态评估编队：Lv 999、全部角色按「迈向天顶」升星后的面板，并穿上各自的最佳 Q7 装备模板（专属 + 满 roll 特效与词缀）。灵药以及收藏、星球、徽章、成就、房间等加成默认清空（开启「保留收藏」后保留）。关闭则使用当前完整属性。";
-    keepButton.textContent=keep?"保留收藏 · 开":"保留收藏 · 关";
-    keepButton.setAttribute("aria-pressed",String(keep));
-    keepButton.title="开启后，终局面板保留你当前的收藏品、星球、房间、铭牌、成就和卫星加成。关闭则清空，只按角色自身面板与最佳装备计算。";
-  }
-  const endgame=button(host.tools,"fb-button sa-lv1","",()=>{
-    const on=!useEndgame();
-    localStorage.setItem("optimizerEndgame",String(on));
-    if(on)void ensureTemplates();
-    refreshEndgame();
-  });
-  const keepButton=button(host.tools,"fb-button sa-keep","",()=>{
-    setKeepCollection(!keepCollectionSetting(localStorage),localStorage);
-    refreshEndgame();
-  });
-  refreshEndgame();
   const verify=button(host.tools,"fb-button","Steam 成就",async()=>{
     verify.disabled=true;
     const session=host.session();
@@ -366,7 +331,7 @@ export function mountOptimizer(host){
           node(foot,"span","","移动 "+t.moved+" 人"+(before?" · 最少 "+minimum:""));
           node(result,"p","sa-note","每次采样覆盖 "+(config.mode==="Sustained DPS"?240:120)+" 战斗秒。预览只会修改草稿，不会保存。");
           if(allowed){
-            if(!useEndgame())live.offer(actions,{start,base,best:t,focus,name:name(focus),mode:(override?"实验 · ":"")+(goalLabel[mode.value]||mode.value)},done);
+            live.offer(actions,{start,base,best:t,focus,name:name(focus),mode:(override?"实验 · ":"")+(goalLabel[mode.value]||mode.value)},done);
             if(!failed)button(actions,"sa-deep",id==="repair"?"预览修复方案":"预览编队",()=>done(id));
           }
           if(failed&&!locked){
@@ -392,8 +357,7 @@ export function mountOptimizer(host){
       await new Promise(done=>setTimeout(done,25));
       if(!isOpen())return;
       const startingIds=host.liveUnits().map(u=>u.id).sort().join(",");
-      const getSnapshot=()=>useEndgame()?endgameSnapshot(host.snapshot(),{keepCollection:keepCollectionSetting(localStorage)}):host.snapshot();
-      if(useEndgame())await ensureTemplates((done,total)=>{if(isOpen())progress("正在准备终局模板…",done,total)});
+      const getSnapshot=()=>host.snapshot();
       await runOptimizer({...host,...config,allowWaste,turbo:fast,coverage,runs,passDone,stopAfterRun:()=>early,verifying,snapshot:getSnapshot,
         rosterOk:()=>startingIds===host.liveUnits().map(u=>u.id).sort().join(","),mode:mode.value,focus:selected,
         isOpen,name,progress,compare,question:(_,msg)=>{verifying();body.replaceChildren();node(body,"p","sa-note",msg);return wait(false)}});

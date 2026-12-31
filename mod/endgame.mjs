@@ -1,5 +1,6 @@
-// Endgame evaluation state: Lv 999, Zenith ("towards the summit") panel for every unit,
-// and each unit's own best-in-slot Q7 gear template (signature + max-rolled specials and affixes).
+// Endgame cultivation model: every character at Lv 999 with the Zenith ("towards the summit")
+// panel and their own best Q7 gear template. Resources (elixirs, favorite, room, stars, hunts)
+// are allocated by simulating team damage on this state; formation evaluation stays live.
 // Pure calculations only; no game state is modified.
 import {EQUIPMENT_STATS,EQUIPMENT_BASES,EQUIPMENT_QUALITY_FACTORS,EQUIPMENT_Q6_BOOST,EQUIPMENT_SPECIALS,EQUIPMENT_VERSION,applicableEquipmentStats,applicableEquipmentSpecials,expandedEquipmentTargets,equipmentExtensionDirections,isEquipmentShareTrait,equipmentSpecialEffects} from "../systems/equipment-definitions.js";
 import {createEquipmentState,getEquipmentModifiers} from "../systems/equipment.js";
@@ -17,16 +18,7 @@ import {normalizeAsterismState} from "../systems/asterism.js";
 export const ENDGAME_TEMPLATE_VERSION=1;
 export const ENDGAME_LEVEL=999;
 const CACHE_KEY="saQolTemplates";
-const KEEP_KEY="saQolKeepCollection";
 const round=value=>Math.round(value*1e6)/1e6;
-
-// Shared switch: keep the current collection / star / room / pin / achievement / satellite bonuses at endgame.
-export function keepCollectionSetting(storage=globalThis.localStorage){
- try{return storage?.getItem(KEEP_KEY)==="true"}catch{return false}
-}
-export function setKeepCollection(on,storage=globalThis.localStorage){
- try{storage?.setItem(KEEP_KEY,on?"true":"false")}catch{}
-}
 
 // Zenith panel: base stats and ability value replaced by the zenith row, like writeZenith does.
 export function zenithUnit(unit){
@@ -207,36 +199,33 @@ export async function prepareTemplates(units,{onProgress,cancelled,storage=globa
  onProgress?.(done,missing.length);
  return true;
 }
-// Endgame snapshot: Lv 999 + zenith panel + best template gear for every unit and lodger.
-// Elixirs and transient buffs are always cleared. With keepCollection the current collection,
-// star, room, pin, achievement, satellite and asterism bonuses are kept.
-export function endgameSnapshot(snapshot,{keepCollection=false,storage=globalThis.localStorage}={}){
+// Endgame cultivation state. Every owned character (lodgers included) is evaluated at Lv 999
+// with the zenith panel and their best Q7 gear template; existing elixir uses, favorite time and
+// the current collection (relics, sacraments, stars, pinboard, achievements, room lamps,
+// satellite, asterism) stay as they are, because they are part of the endgame objective.
+// Transient buffs are cleared. The live state is never modified.
+export function cultivationState(snapshot,{storage=globalThis.localStorage}={}){
  const live=snapshot?.state||{};
  const equipment=createEquipmentState();
- const convert=source=>{
-  const out={};
-  for(const [id,unit] of Object.entries(source||{})){
-   const entry=templateFor(unit,{storage});
-   const {weapon,jewel}=gearFor(unit,entry);
-   equipment.byUnit[String(id)]=equipmentOwner([weapon,jewel],{weapon:weapon.instanceId,jewel:jewel.instanceId});
-   out[id]={...endgameUnit(unit),permanentItemUses:{},activeBuffs:[]};
-   if(!keepCollection)Object.assign(out[id],{favoriteSeconds:0,favoriteSecondsRemainder:0,relicBonuses:{},starMultiplier:1,achievementBonuses:{},pinBonuses:null,lightBonuses:null});
-  }
-  return out;
- };
- const units=convert(live.units),lodgers=convert(live.lodgers);
- for(const map of [units,lodgers])for(const [id,unit] of Object.entries(map))unit.equipmentCombat=getEquipmentModifiers(equipment,String(id));
- const keep=key=>keepCollection&&live[key]?structuredClone(live[key]):null;
+ const all={...(live.lodgers||{}),...(live.units||{})};
+ const units={};
+ for(const [id,unit] of Object.entries(all)){
+  const entry=templateFor(unit,{storage});
+  const {weapon,jewel}=gearFor(unit,entry);
+  equipment.byUnit[String(id)]=equipmentOwner([weapon,jewel],{weapon:weapon.instanceId,jewel:jewel.instanceId});
+  units[id]={...endgameUnit(unit),activeBuffs:[]};
+ }
+ for(const [id,unit] of Object.entries(units))unit.equipmentCombat=getEquipmentModifiers(equipment,String(id));
  const state={
-  units,lodgers,equipment,
-  achievements:keep("achievements")||{earned:{}},
-  relics:keep("relics")||normalizeRelicState(null),
-  sacraments:keep("sacraments")||normalizeRelicState(null),
-  stars:keep("stars")||normalizeStarState(null),
-  room:keep("room")||normalizeRoomState(null),
-  pinboard:keep("pinboard")||normalizePinboardState(null),
-  satellite:keep("satellite")||normalizeSatelliteState(null),
-  asterism:keep("asterism")||normalizeAsterismState(null),
+  units,lodgers:{},equipment,
+  achievements:live.achievements?structuredClone(live.achievements):{earned:{}},
+  relics:normalizeRelicState(live.relics),
+  sacraments:normalizeRelicState(live.sacraments),
+  stars:normalizeStarState(live.stars),
+  room:normalizeRoomState(live.room),
+  pinboard:normalizePinboardState(live.pinboard),
+  satellite:normalizeSatelliteState(live.satellite),
+  asterism:normalizeAsterismState(live.asterism),
  };
  return {...snapshot,state};
 }
