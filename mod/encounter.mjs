@@ -103,7 +103,7 @@ export function mountEncounterSearch(host){
  reel.setAttribute("role","switch");
  add(reel,"span","es-switch");add(reel,"span","es-caption","幸运转轮");
  reel.setAttribute("aria-label","寻找幸运转轮匹配");
- reel.title="开启后，前两个符号没有成对的战斗会被直接跳过。若已选择对手，则只打同时满足对手与幸运转轮匹配的战斗。FEVER 期间同样有效：跳过不消耗回合，但 FEVER 会持续更久。";
+ reel.title="开启后，点击「搜索」会直接跳过前两个符号没有成对的战斗（默认开启，会记住选择）。若已选择对手，则只打同时满足对手与幸运转轮匹配的战斗。FEVER 期间同样有效：跳过不消耗回合，但 FEVER 会持续更久。";
  const popup=add(document.body,"div","es-menu");
  popup.popover="auto";popup.setAttribute("role","dialog");
  popup.setAttribute("aria-label","选择对手");
@@ -217,16 +217,10 @@ export function mountEncounterSearch(host){
  };
  repeat.onclick=()=>{auto=!auto;control.setRepeat(auto)};
  reel.onclick=()=>{
-   if(control.active){
-    const next=!control.reel;
-    reelOn=next;saveReel(next);
-    control.setReel(next);
-    paint();
-    return;
-   }
-   // Idle: the Reel button starts a Lucky Reel search at once (chosen opponents optional, like before).
-   reelOn=true;saveReel(true);
-   control.start([...selected],auto,true);
+   // The switch only changes the Reel mode (remembered for the next Search); it never starts a search by itself.
+   const next=control.active?!control.reel:!reelOn;
+   reelOn=next;saveReel(next);
+   if(control.active)control.setReel(next);
    paint();
  };
  host.button.addEventListener("click",()=>{if(control.active&&!control.reel)control.stop()},true);
