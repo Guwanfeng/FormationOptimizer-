@@ -1,5 +1,6 @@
 import {soloAllIds,soloAllOpen,soloReach,SOLO_ALL} from "../systems/satellite-all.js";
 import {isSpecialUnit,raidMemberIds,satelliteBest,satelliteDefinition,satelliteEquipped} from "../systems/satellite.js";
+import {endgameSnapshot,endgameUnit,prepareTemplates,cachedTemplate,powerOf as templatePower,keepCollectionSetting,setKeepCollection} from "./endgame.mjs";
 const interval=300;
 
 // Sends characters against the Satellite Angels one by one, through the game's own start function.
@@ -162,16 +163,18 @@ const QA_ELIXIR_SECONDS=35;
 const QA_TEXT={
  panel:"QoL 自动化",open:"自动化",close:"关闭",
  master:"启用自动化",masterHint:"以下所有功能的总开关。弹窗、抽卡演出或离线结算期间会自动暂停。",
- invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择 Lv1 基础战力最高的伙伴。",
+ invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择终局模板战力最高的伙伴。",
  gear:"全员推荐装备",gearHint:"为所有伙伴换上当前可用的最佳装备。不会卸下专属装备。",
  salvage:"分解装备",salvageHint:"分解所选品质及以下、未受保护的装备。已装备、已锁定、重铸中、专属和 Q7 装备不会被分解。",
  elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存分配到模拟全队伤害最高的方案上。",
  elixirRun:"计算并分配",elixirApply:"应用分配",elixirCancel:"放弃",
  room:"布置房间",roomHint:"把签名铭牌挂进画框（最爱放在中央），收集目标的 CD 放入播放机和播放列表。",
  star:"观测星球",starHint:"观测收集目标；目标没有可观测星球时观测最爱。",
- favorite:"设置最爱",favoriteHint:"把 Lv1 基础战力最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按 Lv1 战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
- quality:"≤Q",unread:"含未读（NEW）",elixirMode:{now:"当前",endgame:"Lv 999",endgameGear:"Lv 999 + 装备"},
+ favorite:"设置最爱",favoriteHint:"把终局模板战力最高的伙伴设为最爱。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局模板战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ quality:"≤Q",unread:"含未读（NEW）",elixirMode:{now:"当前",endgame:"Lv 999",endgameGear:"Lv 999 + 最佳装备"},
+ keep:"终局保留收藏加成",keepHint:"终局评估时保留你当前的收藏品、星球、房间、徽章、成就和卫星加成。关闭则清空，只按角色自身面板和最佳装备计算。",
+ templateWorking:"正在准备终局模板",
  kinds:{star:"星球",relic:"秘宝",sacrament:"秘迹",pin:"徽章",sticker:"贴纸",plate:"铭牌",cd:"CD",lamp:"灯"},
  items:{attack_up:"攻击",speed_up:"速度",crit_rate_up:"暴击率",crit_mult_up:"暴击倍率"},
  idle:"等待中",ready:"空闲",paused:"已暂停",off:"自动化已关闭",
@@ -249,6 +252,7 @@ export function elixirMarginals(unit,base){
 export function mountQolAuto(host){
  const settings=loadQolSettings();
  let mods=null,panel=null,button=null,statusEl=null,planBox=null,planList=null,planNote=null,busy=false,pending=null,token=null,disposed=false,timer=null,elapsed={};
+ let templateJob=null;
  const next={invite:0,hunt:0,room:0,star:0,favorite:0,gear:0,salvage:0,elixir:0,well:0,inviteScan:0};
  let lastElixirSig="",lastElixirAt=0,statusText="",statusKey="",shownPlan="";
  const state=()=>host.state();
@@ -264,8 +268,19 @@ export function mountQolAuto(host){
  };
  const nameOf=id=>state().units?.[id]?.name||id;
  function say(text){statusText=text||"";if(statusEl)statusEl.textContent=text||(settings.enabled?QA_TEXT.ready:QA_TEXT.off)}
+ function endgamePower(unit){
+  try{return templatePower(unit)}catch{return lv1Power(host.levelOne(unit))}
+ }
  function ownedEntries(){
-  return host.owned().filter(unit=>unit.constellation>0).map(unit=>({id:unit.id,rare:unit.rare,power:lv1Power(host.levelOne(unit)),unit}));
+  const list=host.owned().filter(unit=>unit.constellation>0);
+  let ready=true;
+  const entries=list.map(unit=>{
+   let entry=null;
+   try{entry=cachedTemplate(unit)}catch{entry=null}
+   if(!entry||!Number.isFinite(entry.power))ready=false;
+   return {unit,entry};
+  });
+  return entries.map(({unit,entry})=>({id:unit.id,rare:unit.rare,power:ready?entry.power:lv1Power(host.levelOne(unit)),unit}));
  }
  function normal(){const s=state();return s.battleMode==="normal"&&!s.endingOpen&&!s.challengeSelecting}
 
@@ -277,7 +292,7 @@ export function mountQolAuto(host){
   const ids=host.invOffer(row.rare).filter(id=>s.units[id]);
   if(!ids.length)return false;
   let best=null,score=-1;
-  for(const id of ids){const power=lv1Power(host.levelOne(s.units[id]));if(best===null||power>score){best=id;score=power}}
+  for(const id of ids){const power=endgamePower(s.units[id]);if(best===null||power>score){best=id;score=power}}
   if(!best||!host.invite(row.rare,best))return false;
   host.refreshInvites?.();
   host.refreshCollection?.();
@@ -442,42 +457,28 @@ export function mountQolAuto(host){
  }
  function inventorySignature(){const {inventory}=inventoryNow();return QA_ELIXIRS.map(id=>inventory[id]).join("|")}
  function buildEval(mode){
-  const m=mods,s=state();
-  const evalState=host.snapshotState();
-  if(mode!=="now")for(const id of Object.keys(evalState.units))evalState.units[id]={...evalState.units[id],constellation:999};
-  return {evalState,mode};
- }
- async function planGearForEval(evalState,onStep,ctrl){
-  const m=mods;
-  const units=Object.values(evalState.units).map(unit=>({...unit}));
-  const walk=await (async()=>{
-   const steps=m.advisor.planBestGearSteps(evalState.equipment,units,placeOf);
-   for(;;){
-    if(ctrl.cancelled())return {cancelled:true};
-    const until=performance.now()+12;
-    let step=steps.next();
-    while(!step.done&&performance.now()<until)step=steps.next();
-    if(step.done)return {value:step.value};
-    onStep?.();
-    await new Promise(resolve=>setTimeout(resolve,0));
-   }
-  })();
-  if(walk.cancelled)return null;
-  const gear=structuredClone(evalState.equipment);
-  for(const row of walk.value||[]){
-   if((gear.byUnit[row.unitId]?.equipped?.[row.slot]||null)!==row.from)continue;
-   const unit=evalState.units[row.unitId];
-   if(!unit)continue;
-   m.equip.equipEquipment(gear,unit,row.slot,row.to);
+  if(mode==="endgame"){
+   const evalState=host.snapshotState();
+   for(const id of Object.keys(evalState.units))evalState.units[id]=endgameUnit(evalState.units[id]);
+   return {evalState,mode};
   }
-  evalState.equipment=gear;
+  if(mode==="endgameGear"){
+   const evalState=endgameSnapshot({state:host.snapshotState()},{keepCollection:keepCollectionSetting(localStorage)}).state;
+   return {evalState,mode};
+  }
+  return {evalState:host.snapshotState(),mode};
  }
  async function computeElixirPlan(mode,ctrl,onStep){
   const m=await systems();
   const {inventory,total}=inventoryNow();
   if(!total)return null;
+  if(mode==="endgameGear"){
+   onStep?.(QA_TEXT.templateWorking);
+   const units=Object.values(host.snapshotState().units||{});
+   await prepareTemplates(units,{onProgress:(done,count)=>onStep?.(QA_TEXT.templateWorking+" "+done+" / "+count),cancelled:()=>ctrl.cancelled()});
+   if(ctrl.cancelled())return null;
+  }
   const {evalState}=buildEval(mode);
-  if(mode==="endgameGear"){onStep?.(QA_TEXT.gearing);await planGearForEval(evalState,onStep,ctrl);if(ctrl.cancelled())return null}
   const control={sliceMs:15,cancelled:()=>ctrl.cancelled()};
   const helpers={getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses};
   const runSim=target=>host.dps(target,QA_ELIXIR_SECONDS,{samples:1},helpers,control);
@@ -614,6 +615,11 @@ export function mountQolAuto(host){
   try{
    if(!mods)await systems();
    if(disposed||busy)return;
+   if(!templateJob){
+    const units=host.owned().filter(unit=>unit.constellation>0);
+    const missing=units.some(unit=>{try{return !cachedTemplate(unit)}catch{return false}});
+    if(missing)templateJob=prepareTemplates(units,{cancelled:()=>disposed}).catch(()=>null).finally(()=>{templateJob=null});
+   }
    if(settings.elixir&&now>=next.well){
     next.well=now+60000;
     const taken=host.takeWell();
@@ -716,6 +722,15 @@ export function mountQolAuto(host){
   const runButton=make("button","qa-btn qa-primary",QA_TEXT.elixirRun);runButton.type="button";
   runButton.onclick=()=>{void runElixirManual()};
   elixirExtra.append(modeSelect,runButton);
+  {
+   const row=make("div","qa-row");
+   const control=make("button","qa-switch");control.type="button";control.setAttribute("role","switch");
+   const text=make("span","qa-label");text.append(make("strong","",QA_TEXT.keep),make("small","",QA_TEXT.keepHint));
+   row.append(control,text);panel.append(row);
+   const paint=()=>{const on=keepCollectionSetting(localStorage);control.setAttribute("aria-checked",String(on));control.setAttribute("aria-label",QA_TEXT.keep)};
+   control.onclick=()=>{setKeepCollection(!keepCollectionSetting(localStorage),localStorage);paint()};
+   paint();
+  }
   planBox=make("div","qa-plan");planBox.hidden=true;
   planNote=make("div","qa-note",QA_TEXT.planHead);
   planList=make("ul","");

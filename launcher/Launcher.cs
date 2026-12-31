@@ -77,7 +77,7 @@ partial class Launcher {
    int length=br.ReadInt32();
    Require(length>0&&length<30000000&&offset>=16+length,"Unsupported archive");
    var header=br.ReadBytes(length);
-   string[] mods={"optimizer-ui.mjs","optimizer.mjs","optimizer.css","achievements.mjs","live-ui.mjs","live-dps.mjs","goals.mjs","goal-ui.mjs","goals.css","encounter.mjs","encounter.css","pin-builder.mjs","pin-plan.mjs","pin-builder.css","seal-farm.mjs","seal-farm.css","numbers.mjs","update-note.mjs","auto-solo.mjs"};
+   string[] mods={"optimizer-ui.mjs","optimizer.mjs","optimizer.css","achievements.mjs","live-ui.mjs","live-dps.mjs","goals.mjs","goal-ui.mjs","goals.css","encounter.mjs","encounter.css","pin-builder.mjs","pin-plan.mjs","pin-builder.css","seal-farm.mjs","seal-farm.css","numbers.mjs","update-note.mjs","auto-solo.mjs","endgame.mjs"};
    string version=Digest(header),sourceId=Stamp(source)+Stamp(archive)+dir;
    // Launcher UI changes alone do not require a new copy. Bump schema if Patch changes.
    string rendererId="renderer-3:"+Digest(Resource("sideload.js"))+Digest(Resource("telemetry.json"))+Digest(Resource("integration.json"))+string.Concat(mods.Select(n=>Digest(Resource(n))));
