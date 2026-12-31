@@ -7,7 +7,7 @@
 
 [![Version](https://img.shields.io/github/v/release/Guwanfeng/FormationOptimizer-?label=version&color=d9a441)](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Guwanfeng/FormationOptimizer-/total?label=downloads&color=8b7fd6)](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest)
-![Game version](https://img.shields.io/badge/game-1.3.0-4aa37c)
+![Game version](https://img.shields.io/badge/game-1.3.1-4aa37c)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-4c9fd8)
 [![Based on](https://img.shields.io/badge/based_on-Starlit%20QoL%20Toolkit%20v1.3.3-d9a441)](https://github.com/VincentPS/starlit-formation-optimizer)
 
@@ -56,7 +56,7 @@
 
 | 安装包 | 用途 |
 | --- | --- |
-| [`StarlitQoL-v1.3.3-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.3-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
+| [`StarlitQoL-v1.3.4-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.4-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
 | [`FormationOptimizer-zh-CN-Windows-x64.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/FormationOptimizer-zh-CN-Windows-x64.zip) | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
 
 全部版本见 [Releases](https://github.com/Guwanfeng/FormationOptimizer-/releases)，文件校验值见 [SHA-256 校验值](#sha-256-校验值)。
@@ -66,7 +66,7 @@
 需要先安装 [Starlit Archive Modloader](https://github.com/xKittyNyaa/Starlit-Archive-Modloader)（作者 [xKittyNyaa](https://github.com/xKittyNyaa)，免费开源）。
 
 1. 完全关闭游戏。
-2. 把 `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
+2. 把 `StarlitQoL-v1.3.4-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
    或者解压后，把 `starlit-qol-toolkit` 文件夹复制到  
    `文档\Starlit Archive Modloader\Mods\`。
 3. 在 Mods 页面确认 **Starlit QoL Toolkit 编队优化器（汉化增强）** 已启用。
@@ -251,12 +251,12 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 ## SHA-256 校验值
 
-下载完成后可核对以下校验值（对应 v1.3.3-zh.1 发布包）：
+下载完成后可核对以下校验值（对应 v1.3.4-zh.1 发布包）：
 
 | 文件 | SHA-256 |
 | --- | --- |
 | `FormationOptimizer-zh-CN-Windows-x64.zip` | `3236512e4f213d69a18f1e653d45d67c8e8e448025421dec3d66b7d43f6b7cb1` |
-| `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` | `66f981c35266278a29369e6e0144913add73b54a6787353a695b5301662ca044` |
+| `StarlitQoL-v1.3.4-Modloader-zh-CN.zip` | `253b715dd7f3e9a51f7c7e31fa3f25eb61c7b46356f5b7e0374b14c8c98d717c` |
 
 其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `04d5729748702493ea6e53a84601cfcd79266757428d8d30a449ef2954f4c183`。
 

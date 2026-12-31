@@ -1,13 +1,18 @@
-# v1.3.3 汉化增强版
+# v1.3.4 汉化增强版
 
-基于 **Starlit QoL Toolkit v1.3.3** 的简体中文汉化 + 功能增强版首个发布。
+基于 **Starlit QoL Toolkit v1.3.3** 的简体中文汉化 + 功能增强版，适配游戏 **1.3.1**。
 
 ## 下载选择
 
 | 文件 | 用途 |
 | --- | --- |
-| `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` | **推荐**：Starlit Archive Modloader 专用包，可与其它 Mod 共存 |
+| `StarlitQoL-v1.3.4-Modloader-zh-CN.zip` | **推荐**：Starlit Archive Modloader 专用包，可与其它 Mod 共存 |
 | `FormationOptimizer-zh-CN-Windows-x64.zip` | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
+
+## 本次适配（v1.3.4-zh.1）
+
+- 适配游戏 **1.3.1**（`gameVersion: 1.3.1`）：游戏 1.3.1 更新了 `runtime.js`、`equipment-combat.js` 等文件，Modloader 包内的覆盖文件已基于 1.3.1 重新生成并重新应用注入规则，通过加载测试。
+- 功能无改动（与 v1.3.3-zh.1 同日更新 2 相同）；独立启动器 `FormationOptimizer.exe` 未变（04d572974870…），可直接用于 1.3.1。
 
 ## 本次内容
 
@@ -27,7 +32,7 @@
 
 ## 安装
 
-- **Modloader**：把 `StarlitQoL-v1.3.3-Modloader-zh-CN.zip` 拖进 Starlit Archive Modloader，确认启用后点 **Play with mods**。
+- **Modloader**：把 `StarlitQoL-v1.3.4-Modloader-zh-CN.zip` 拖进 Starlit Archive Modloader，确认启用后点 **Play with mods**。
 - **独立启动器**：解压 `FormationOptimizer-zh-CN-Windows-x64.zip` 到 Steam 目录之外 → 运行 `FormationOptimizer.exe` → 复制启动选项 → 粘贴到 Steam 的 Starlit Archive 启动选项 → 通过 Steam 启动。**请取消勾选启动器的「自动更新」**，以免被上游英文版覆盖。
 
 ## 注意事项
