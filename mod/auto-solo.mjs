@@ -171,7 +171,7 @@ const QA_TEXT={
  room:"布置房间",roomHint:"把签名铭牌挂进画框（最爱放在中央），收集目标的 CD 放入播放机和播放列表。",
  star:"观测星球",starHint:"观测收集目标；目标没有可观测星球时观测最爱。",
  favorite:"设置最爱",favoriteHint:"把终局模板战力最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局模板战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局模板战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
  quality:"≤Q",unread:"含未读（NEW）",elixirMode:{now:"当前",endgame:"Lv 999",endgameGear:"Lv 999 + 最佳装备"},
  keep:"终局保留收藏加成",keepHint:"终局评估时保留你当前的收藏品、星球、房间、徽章、成就和卫星加成。关闭则清空，只按角色自身面板和最佳装备计算。",
  templateWorking:"正在准备终局模板",
@@ -205,7 +205,7 @@ export function lv1Power(stats){
  const mult=Number.isFinite(Number(stats?.critMult))?Number(stats.critMult):3;
  return attack*speed*(1+crit/100*(mult-1));
 }
-// Hunt slots: characters missing signature gear come first, then lower rarity, then Lv1 power.
+// Hunt slots: characters missing signature gear (no signature and no Q6 in that slot) come first, then lower rarity, then power.
 // The collection target is the first of them that still misses a collection kind.
 export function planHunts(entries,limit){
  const ordered=entries.filter(entry=>(entry.kinds&&entry.kinds.length>0)||entry.missingSignature).sort((a,b)=>
@@ -319,12 +319,14 @@ export function mountQolAuto(host){
   const missingSignature=unit=>{
    const needWeapon=m.sig.hasSignature(unit.id,"weapon"),needJewel=m.sig.hasSignature(unit.id,"jewel");
    if(!needWeapon&&!needJewel)return false;
-   let weapon=false,jewel=false;
+   let weapon=false,jewel=false,q6Weapon=false,q6Jewel=false;
    for(const item of m.equip.getEquipmentItems(s.equipment,unit.id)){
+    if(Number(item?.quality)===6){if(item.slot==="weapon")q6Weapon=true;else if(item.slot==="jewel")q6Jewel=true}
     if(!m.sig.isSignatureItem(item)||m.sig.originOf(item)!==unit.id)continue;
     if(item.slot==="weapon")weapon=true;else if(item.slot==="jewel")jewel=true;
    }
-   return (needWeapon&&!weapon)||(needJewel&&!jewel);
+   // A slot already wearing Q6 no longer needs hunting: only missing signature AND missing Q6 counts.
+   return (needWeapon&&!weapon&&!q6Weapon)||(needJewel&&!jewel&&!q6Jewel);
   };
   const plan=planHunts(entries.map(entry=>({id:entry.id,rare:entry.rare,power:entry.power,missingSignature:missingSignature(entry.unit),
    kinds:m.cs.availableCollectionSearches(s,entry.unit)})),m.cs.huntSlotLimit(s));
