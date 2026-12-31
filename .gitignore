@@ -1,0 +1,27 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Build output
+/dist/
+/TestGame/
+/SteamMod/
+**/resources/
+**/Backups/
+**/userdata/
+**/OptimizerProfile/
+**/node_modules/
+**/__pycache__/
+*.exe
+*.dll
+*.pdb
+*.asar
+*.pak
+*.pyc
+*.bak*
+.env*
+
+# Release packages live in release/*.b64 (decoded by GitHub Actions)
+*.zip
