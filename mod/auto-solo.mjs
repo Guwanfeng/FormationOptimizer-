@@ -170,7 +170,7 @@ const QA_TEXT={
  room:"布置房间",roomHint:"把签名铭牌挂进画框（最爱放在中央），收集目标的 CD 放入播放机和播放列表。",
  star:"观测星球",starHint:"观测收集目标；目标没有可观测星球时观测最爱。",
  favorite:"设置最爱",favoriteHint:"把 Lv1 基础战力最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备或藏品的伙伴放入收集目标栏位。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按 Lv1 战力排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
  quality:"≤Q",unread:"含未读（NEW）",elixirMode:{now:"当前",endgame:"Lv 999",endgameGear:"Lv 999 + 装备"},
  kinds:{star:"星球",relic:"秘宝",sacrament:"秘迹",pin:"徽章",sticker:"贴纸",plate:"铭牌",cd:"CD",lamp:"灯"},
  items:{attack_up:"攻击",speed_up:"速度",crit_rate_up:"暴击率",crit_mult_up:"暴击倍率"},
@@ -202,11 +202,11 @@ export function lv1Power(stats){
  const mult=Number.isFinite(Number(stats?.critMult))?Number(stats.critMult):3;
  return attack*speed*(1+crit/100*(mult-1));
 }
-// Hunt slots: characters missing signature gear come first, then Lv1 power.
+// Hunt slots: characters missing signature gear come first, then lower rarity, then Lv1 power.
 // The collection target is the first of them that still misses a collection kind.
 export function planHunts(entries,limit){
  const ordered=entries.filter(entry=>(entry.kinds&&entry.kinds.length>0)||entry.missingSignature).sort((a,b)=>
-  (Number(Boolean(b.missingSignature))-Number(Boolean(a.missingSignature)))||(b.power-a.power)||(a.id<b.id?-1:a.id>b.id?1:0));
+  (Number(Boolean(b.missingSignature))-Number(Boolean(a.missingSignature)))||((Number(a.rare)||0)-(Number(b.rare)||0))||(b.power-a.power)||(a.id<b.id?-1:a.id>b.id?1:0));
  const slots=ordered.slice(0,Math.max(0,limit)).map(entry=>entry.id);
  const target=ordered.find(entry=>entry.kinds&&entry.kinds.length>0)||null;
  let kind="";
@@ -311,7 +311,7 @@ export function mountQolAuto(host){
    }
    return (needWeapon&&!weapon)||(needJewel&&!jewel);
   };
-  const plan=planHunts(entries.map(entry=>({id:entry.id,power:entry.power,missingSignature:missingSignature(entry.unit),
+  const plan=planHunts(entries.map(entry=>({id:entry.id,rare:entry.rare,power:entry.power,missingSignature:missingSignature(entry.unit),
    kinds:m.cs.availableCollectionSearches(s,entry.unit)})),m.cs.huntSlotLimit(s));
   let changed=false;
   const current=m.cs.huntSlotIds(s);
