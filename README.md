@@ -56,7 +56,7 @@
 
 | 安装包 | 用途 |
 | --- | --- |
-| [`StarlitQoL-v1.3.8-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.8-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
+| [`StarlitQoL-v1.3.9-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.9-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
 | [`FormationOptimizer-zh-CN-Windows-x64.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/FormationOptimizer-zh-CN-Windows-x64.zip) | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
 
 全部版本见 [Releases](https://github.com/Guwanfeng/FormationOptimizer-/releases)，文件校验值见 [SHA-256 校验值](#sha-256-校验值)。
@@ -66,7 +66,7 @@
 需要先安装 [Starlit Archive Modloader](https://github.com/xKittyNyaa/Starlit-Archive-Modloader)（作者 [xKittyNyaa](https://github.com/xKittyNyaa)，免费开源）。
 
 1. 完全关闭游戏。
-2. 把 `StarlitQoL-v1.3.8-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
+2. 把 `StarlitQoL-v1.3.9-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
    或者解压后，把 `starlit-qol-toolkit` 文件夹复制到  
    `文档\Starlit Archive Modloader\Mods\`。
 3. 在 Mods 页面确认 **Starlit QoL Toolkit 编队优化器（汉化增强）** 已启用。
@@ -183,7 +183,7 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 保留上游 v1.3.3 的全部工具，详细说明见 **[docs/使用说明.md](docs/使用说明.md)**：
 
-- **深度优化**：在编队界面为指定主力（或自动主力，见上「自动主力择优」）搜索更优站位，支持 Turbo 快速近似与多轮精细模拟；结果先进入草稿，「使用此编队」才会保存。
+- **深度优化**：在编队界面为指定主力（或自动主力，见上「自动主力择优」）搜索更优站位。每次会先从零构造 5×5 核心方阵（前 4 名主 C 候选 + 各自最强的 24 名辅助、主 C 居中、同属性共鸣行）并扩展为全盘合法编队，再与当前编队一起进入原有深度搜索；支持 Turbo 快速近似与多轮精细模拟。当前编队仍作为 DPS 下限，不会应用更差的方案；结果先进入草稿，「使用此编队」才会保存。
 - **多种优化目标**：极限单核、双主力、自定义权重、互助链接、筛选、零浪费，以及爆发 / 持续 / 稳定伤害 / 最弱一环 / 签名铭牌协同等指标。
 - **徽章板构建器**：对一块或全部已解锁徽章板进行「仅填充空位」或「重新分配」，支持预览、对比、应用与撤销。
 - **自动天使（个人战）**：角色依次单挑卫星天使，按游戏自带预估从打得最远者开始。
@@ -252,12 +252,12 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 ## SHA-256 校验值
 
-下载完成后可核对以下校验值（对应 v1.3.8-zh.1 发布包）：
+下载完成后可核对以下校验值（对应 v1.3.9-zh.1 发布包）：
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `34c79380b353d6d72618a45693000e0947a4090b1885213380e6c3b95011c0cc` |
-| `StarlitQoL-v1.3.8-Modloader-zh-CN.zip` | `1b886d2de4f6b8e251bd6228d5354fc560ee7c309e103f9bb4f534ff0b064cfa` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `b68a9ff79c4eeadcfa7e76d0c9d02dcc0ba4e859f8233b8ecc87b1c330478df7` |
+| `StarlitQoL-v1.3.9-Modloader-zh-CN.zip` | `caa151a7fe0f82c3d8c919e2bb559d91f51714d0c656145fde5da1bc7326f503` |
 
 其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `982fd9f828a09bae918a5e68a032528a7f4ee407312d231d34b08c4453a045a6`。
 
