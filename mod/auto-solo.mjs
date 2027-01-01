@@ -1,6 +1,6 @@
 import {soloAllIds,soloAllOpen,soloReach,SOLO_ALL} from "../systems/satellite-all.js";
 import {isSpecialUnit,raidMemberIds,satelliteBest,satelliteDefinition,satelliteEquipped} from "../systems/satellite.js";
-import {cultivationState,prepareTemplates,cachedTemplate,templateFor} from "./endgame.mjs";
+import {alonePositions,cultivationState,prepareTemplates,cachedTemplate,templateFor} from "./endgame.mjs";
 const interval=300;
 
 // Sends characters against the Satellite Angels one by one, through the game's own start function.
@@ -163,25 +163,29 @@ export const QA_ELIXIRS=["attack_up","speed_up","crit_rate_up","crit_mult_up"];
 export const QA_HUNT_ORDER=["star","relic","sacrament","pin","sticker","plate","cd","lamp"];
 export const QA_GUEST_PLACES=["window","rack","pouf"];
 const QA_ELIXIR_SECONDS=35;
+// Endgame profile: every character is simulated without ally support in the game's own
+// "alone" layout, so the current formation's support links cannot inflate its ranking.
+const QA_ALONE_SECONDS=30;
+const QA_ALONE_SAMPLES=3;
 const QA_SIM_SLICE_MS=15;
 
 const QA_TEXT={
  panel:"QoL 自动化",open:"自动化",close:"关闭",
  master:"启用自动化",masterHint:"以下所有功能的总开关。弹窗、抽卡演出或离线结算期间会自动暂停。",
- invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择终局伤害贡献最高的伙伴。",
+ invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择无支援终局伤害最高的伙伴。",
  gear:"全员推荐装备",gearHint:"为所有伙伴换上当前可用的最佳装备。不会卸下专属装备。",
  salvage:"分解装备",salvageHint:"分解所选品质及以下、未受保护的装备。已装备、已锁定、重铸中、专属和 Q7 装备不会被分解。",
  elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存分配到模拟终局全队伤害最高的方案上（Lv 999、天顶面板、各自最佳 Q7 装备模板、当前收藏加成）。",
  elixirRun:"计算并分配",elixirApply:"应用分配",elixirCancel:"放弃",
- room:"布置房间",roomHint:"按终局伤害贡献分配房间资源：贡献最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按贡献排序。",
- star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且终局贡献最高的伙伴。",
- favorite:"设置最爱",favoriteHint:"把终局伤害贡献最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局伤害贡献排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ room:"布置房间",roomHint:"按无支援终局伤害分配房间资源：伤害最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按伤害排序。",
+ star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且无支援终局伤害最高的伙伴。",
+ favorite:"设置最爱",favoriteHint:"把无支援终局伤害最高的伙伴设为最爱。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按无支援终局伤害排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
  guests:"自动刷房间访客",guestsHint:"依次切换并记录所有缺失的房间访客画面（窗边、CD 架、蒲团），直到访客图鉴收集完整。只在主界面空闲时自动进行，弹窗或打开房间时自动暂停。",
  quality:"≤Q",unread:"含未读（NEW）",
  templateWorking:"正在准备终局模板",
- cultivating:"正在计算终局伤害…",
- endTotal:"终局全队伤害",endTop:"最高贡献",endNote:"终局培养",
+ cultivating:"正在计算无支援终局伤害…",
+ endTotal:"终局无支援伤害",endTop:"最高伤害",endNote:"终局培养",
  guestsDone:"房间访客已全部记录",guestsProgress:"房间访客：已记录 {done} / {total} · 剩余 {left}",
  kinds:{star:"星球",relic:"秘宝",sacrament:"秘迹",pin:"徽章",sticker:"贴纸",plate:"铭牌",cd:"CD",lamp:"灯"},
  items:{attack_up:"攻击",speed_up:"速度",crit_rate_up:"暴击率",crit_mult_up:"暴击倍率"},
@@ -327,7 +331,8 @@ export function mountQolAuto(host){
   if(profile?.sig===sig){profile.fresh=true;return true}
   if(endNote)endNote.textContent=QA_TEXT.cultivating;
   const evalState=cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
-  const sim=await host.dps(evalState,QA_ELIXIR_SECONDS,{samples:1},{getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses},{sliceMs:QA_SIM_SLICE_MS,cancelled:()=>disposed});
+  const alone=alonePositions(evalState.units);
+  const sim=await host.dps(evalState,QA_ALONE_SECONDS,{positions:alone,samples:QA_ALONE_SAMPLES},{getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses},{sliceMs:QA_SIM_SLICE_MS,cancelled:()=>disposed});
   if(!sim||disposed)return false;
   const dps={};let total=0;
   for(const [id,value] of sim){const amount=Math.max(0,Number(value)||0);dps[String(id)]=amount;total+=amount}
@@ -600,10 +605,12 @@ export function mountQolAuto(host){
   const baseline=await runSim(evalState);
   if(!baseline||ctrl.cancelled())return null;
   const ids=Object.keys(evalState.units);
+  const solo=profile&&profile.sig===profileSignature()?profile.dps:null;
   const info={};
   for(const id of ids){
    const unit=evalState.units[id];
-   info[id]={unit,base:host.baseStats(unit),dps:Number(baseline.get(id))||0};
+   const dps=solo&&Number.isFinite(solo[id])?solo[id]:Number(baseline.get(id))||0;
+   info[id]={unit,base:host.baseStats(unit),dps};
   }
   const shareIds=[];
   for(const id of ids){

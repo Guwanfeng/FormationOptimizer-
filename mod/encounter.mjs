@@ -79,6 +79,15 @@ export function createSearch(host,paint,schedule=setTimeout,clear=clearTimeout){
  };
 }
 
+// Start the remembered Search automatically once the main screen is idle after entering
+// the game. It is the same start as pressing Search by hand (chosen targets, Repeat, Reel).
+export function autoSearchStart({active,started,blocked,state,special,reelOn,targets,pool,repeat}){
+ if(active||started||blocked||!state||state.battleMode!=="normal"||state.challengeSelecting||state.endingOpen||special)return null;
+ if(!targets.length&&!reelOn)return null;
+ if(targets.length&&!pool.some(unit=>targets.includes(unit.id)))return null;
+ return {targets,repeat:Boolean(repeat),reel:targets.length?Boolean(reelOn):true};
+}
+
 export function mountEncounterSearch(host){
  const anchor=host.button.closest(".help-anchor")||host.button;
  if(!anchor.parentElement||document.getElementById("sa-encounter"))return;
@@ -152,6 +161,14 @@ export function mountEncounterSearch(host){
    reel.setAttribute("aria-checked",String(useReel));
  }
  const control=createSearch({...host,blocked:()=>isInputLocked()||host.blocked()},paint);
+ let autoStarted=false;
+ function autoStartTick(){
+  if(autoStarted||control.active)return;
+  const start=autoSearchStart({active:control.active,started:autoStarted,blocked:isInputLocked()||host.blocked(),state:host.state(),special:host.special?.(),reelOn,targets:[...selected],pool:host.pool(),repeat:auto});
+  if(!start)return;
+  autoStarted=true;control.start(start.targets,start.repeat,start.reel);
+ }
+ const autoTimer=setInterval(autoStartTick,250);
  function update(){
    localStorage.setItem("saEncounterTargets",[...selected].join(","));
    paint();fill();
@@ -228,6 +245,7 @@ export function mountEncounterSearch(host){
    if(event.key==="Escape"&&control.active&&!control.reel)control.stop();
  });
  window.addEventListener("pagehide",()=>control.stop(),{once:true});
+ window.addEventListener("pagehide",()=>clearInterval(autoTimer),{once:true});
 
  paint();
  mountAutoFever(host.state);

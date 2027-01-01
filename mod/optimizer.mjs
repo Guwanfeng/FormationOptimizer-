@@ -644,7 +644,81 @@ export function tidyBoosts(plan,board,units,keep){
   return model.misses.length?null:{cells,elements:plan.elements,rows:model.outlook.filter(x=>x?.full).length,unused:now};
 }
 
+// Automatic focus used to take whichever character dealt the most damage in the current
+// formation, so allies feeding a carry made that carry look like the strongest pick.
+// Screen the highest measured DPS and the highest support-free DPS (the game's own
+// "alone" layout: characters four rows apart in the centre column), run one search per
+// candidate and keep the verified plan with the best objective for the selected mode.
+const AUTO_FOCUS_PICKS=2;
+const AUTO_SCREEN_SECONDS=40;
+const AUTO_SCREEN_SAMPLES=2;
+const ALONE_SECONDS=30;
+const ALONE_SAMPLES=3;
+
+function topFocuses(byId,units,lodgers,ignored,limit){
+  return [...byId].filter(([id,value])=>units[id]&&!lodgers[id]&&id!==ignored&&Number.isFinite(value))
+    .sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0))
+    .slice(0,limit).map(([id])=>id);
+}
+function focusMetric(board,stats){
+  const k=keys[board.mode]||"balance";
+  if(k==="team")return Number(stats.team)||0;
+  if(k==="balance")return (Number(stats.focus)||0)+(Number(stats.team)||0);
+  if(k==="dual"){const share=(board.share??70)/100;return share*(Number(stats.focus)||0)+(1-share)*(Number(stats.second)||0);}
+  if(k==="pairs")return (Number(stats.points)||0)+(Number(stats.covered)||0)/((Number(stats.roster)||1)+1);
+  if(k==="custom"||k==="repair")return null;
+  const value=Number(stats[k]);
+  return Number.isFinite(value)?value:Number(stats.focus)||0;
+}
+async function autoSearch(board,plan,alive){
+  if(keys[board.mode]==="repair")return searchRun(board,plan,alive);
+  const snapshot=board.snapshot();
+  const units=snapshot.state?.units||{},lodgers=snapshot.state?.lodgers||{},source=Object.values(units);
+  if(!source.length||source.length!==plan.cells.filter(Boolean).length||typeof snapshot.estimateDpsByUnit!=="function")
+    return searchRun(board,plan,alive);
+  const ignored=board.mode==="Dual Carry"?board.secondary:null;
+  const control={sliceMs:12,cancelled:()=>!alive()};
+  const formation=new Map();
+  plan.cells.forEach((id,index)=>{if(id)formation.set(id,index)});
+  const liveUnits={};
+  for(const unit of source)liveUnits[unit.id]={...unit,position:formation.get(unit.id),element:plan.elements[unit.id]||unit.element};
+  const standalone={...liveUnits};
+  Object.assign(liveUnits,lodgers);
+  const alone=new Map(Object.keys(standalone).map((id,index)=>[id,index*20+2]));
+  async function screen(units,positions,seconds,samples){
+    const byId=await snapshot.estimateDpsByUnit({...snapshot.state,units,equipment:snapshot.state.equipment},seconds,{positions,samples},snapshot.combat,control);
+    if(!byId||!alive())throw Error("Cancelled");
+    return byId;
+  }
+  const current=await screen(liveUnits,formation,AUTO_SCREEN_SECONDS,AUTO_SCREEN_SAMPLES);
+  if(!alive())throw Error("Cancelled");
+  const solo=await screen(standalone,alone,ALONE_SECONDS,ALONE_SAMPLES);
+  const order=[];
+  for(const list of [topFocuses(solo,units,lodgers,ignored,AUTO_FOCUS_PICKS),topFocuses(current,units,lodgers,ignored,AUTO_FOCUS_PICKS)])
+    for(const id of list)if(!order.includes(id))order.push(id);
+  if(!order.length)return searchRun(board,plan,alive);
+  let best=null,bestScore=-Infinity;
+  for(const [index,focus] of order.entries()){
+    if(!alive())throw Error("Cancelled");
+    const label=board.name?board.name(focus):focus;
+    const report=await searchRun({...board,focus,snapshot:()=>snapshot,
+      progress:(text,i,n)=>board.progress("主力 "+label+"（"+(index+1)+"/"+order.length+"）· "+text,i,n)
+    },plan,alive);
+    let score=-Infinity;
+    if(report.best){
+      const metric=focusMetric(board,report.best.stats);
+      score=metric===null?(Number(report.best.value)||0):metric;
+    }
+    if(!best||score>bestScore+1e-12){best=report;bestScore=score}
+  }
+  return best;
+}
+
 export async function search(board,plan,alive){
+  return board.focus?searchRun(board,plan,alive):autoSearch(board,plan,alive);
+}
+
+async function searchRun(board,plan,alive){
   const runs=parseRuns(board.runs??1);
   if(!runs)throw new RangeError("Enter a positive whole number of runs.");
   const snapshot=board.snapshot();

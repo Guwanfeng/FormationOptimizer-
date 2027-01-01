@@ -17,6 +17,12 @@ import {normalizeAsterismState} from "../systems/asterism.js";
 
 export const ENDGAME_TEMPLATE_VERSION=1;
 export const ENDGAME_LEVEL=999;
+// Support-free layout used by the game's own "alone" estimate: every character sits in the
+// centre column four rows apart, so no ally is inside any ability's reach.
+export function alonePositions(units){
+ const ids=Array.isArray(units)?units.map(unit=>unit.id):Object.keys(units||{});
+ return new Map(ids.map((id,index)=>[id,index*20+2]));
+}
 const CACHE_KEY="saQolTemplates";
 const round=value=>Math.round(value*1e6)/1e6;
 
