@@ -309,11 +309,14 @@ export async function scanTurbo(plan,board,units,damage,alive){
     if(Object.keys(changes).length)groups.row.push({value:Infinity,arr:identity.slice(),changes});
   }
   let swaps=0,positions=0,visited=0;
+  // Deterministic noise per pass: repeated optimizations on the same state stay reproducible.
+  let noiseState=(0x9e3779b9^Math.imul(((pass+1)>>>0),0x85ebca6b))>>>0;
+  const noiseRandom=()=>((noiseState=(Math.imul(noiseState,1664525)+1013904223)>>>0)/4294967296);
   function collect(kind,arr,changes=null){
     const value=estimate(arr,changes);
     visited++;
     const pool=groups[kind];
-    const varied=value+(pass?Math.random()*.002:0);
+    const varied=value+(pass?noiseRandom()*.002:0);
     if(pool.length>=48&&pool[47].value>=varied)return;
     pool.push({value:varied,arr:arr.slice(),changes});
     pool.sort((a,b)=>b.value-a.value);
@@ -349,7 +352,7 @@ export async function scanTurbo(plan,board,units,damage,alive){
     const where=new Int32Array(n);
     arr.forEach((v,j)=>where[v]=j);
     const used=new Set([center]);
-    const noise=ids.map(()=>pass ? .8+.4*Math.random():1);
+    const noise=ids.map(()=>pass ? .8+.4*noiseRandom():1);
     const priority=(i,j)=>benefitOf(i,j,center,f)*noise[i];
     for(let step=0;step<6;step++){
       let gain=0,from=-1,to=-1;
@@ -646,9 +649,12 @@ export function tidyBoosts(plan,board,units,keep){
 
 // Automatic focus used to take whichever character dealt the most damage in the current
 // formation, so allies feeding a carry made that carry look like the strongest pick.
-// Screen the highest measured DPS and the highest support-free DPS (the game's own
-// "alone" layout: characters four rows apart in the centre column), run one search per
-// candidate and keep the verified plan with the best objective for the selected mode.
+// Now it ranks characters by their intrinsic endgame power: Lv 999 zenith panel with their
+// best Q7 gear, support-free, ignoring collection bonuses, elixirs, favorite time, lineup
+// and ally support. That ranking is deterministic and independent of player progress, so
+// the strongest intrinsic characters (the Angels) are always tried. Up to AUTO_FOCUS_PICKS
+// candidates each get one search and the best verified plan under the chosen goal wins.
+// Older callers without endgamePower keep the measured support-free screen.
 const AUTO_FOCUS_PICKS=2;
 const AUTO_SCREEN_SECONDS=40;
 const AUTO_SCREEN_SAMPLES=2;
@@ -677,25 +683,41 @@ async function autoSearch(board,plan,alive){
   if(!source.length||source.length!==plan.cells.filter(Boolean).length||typeof snapshot.estimateDpsByUnit!=="function")
     return searchRun(board,plan,alive);
   const ignored=board.mode==="Dual Carry"?board.secondary:null;
-  const control={sliceMs:12,cancelled:()=>!alive()};
-  const formation=new Map();
-  plan.cells.forEach((id,index)=>{if(id)formation.set(id,index)});
-  const liveUnits={};
-  for(const unit of source)liveUnits[unit.id]={...unit,position:formation.get(unit.id),element:plan.elements[unit.id]||unit.element};
-  const standalone={...liveUnits};
-  Object.assign(liveUnits,lodgers);
-  const alone=new Map(Object.keys(standalone).map((id,index)=>[id,index*20+2]));
-  async function screen(units,positions,seconds,samples){
-    const byId=await snapshot.estimateDpsByUnit({...snapshot.state,units,equipment:snapshot.state.equipment},seconds,{positions,samples},snapshot.combat,control);
-    if(!byId||!alive())throw Error("Cancelled");
-    return byId;
-  }
-  const current=await screen(liveUnits,formation,AUTO_SCREEN_SECONDS,AUTO_SCREEN_SAMPLES);
-  if(!alive())throw Error("Cancelled");
-  const solo=await screen(standalone,alone,ALONE_SECONDS,ALONE_SAMPLES);
   const order=[];
-  for(const list of [topFocuses(solo,units,lodgers,ignored,AUTO_FOCUS_PICKS),topFocuses(current,units,lodgers,ignored,AUTO_FOCUS_PICKS)])
-    for(const id of list)if(!order.includes(id))order.push(id);
+  if(typeof board.endgamePower==="function"){
+    try{await board.prepareEndgamePower?.(source,alive)}catch{}
+    if(!alive())throw Error("Cancelled");
+    const ranked=[];
+    for(const unit of source){
+      if(lodgers[unit.id]||unit.id===ignored)continue;
+      let value=NaN;
+      try{value=Number(board.endgamePower(unit))}catch{}
+      if(Number.isFinite(value)&&value>0)ranked.push([unit.id,value]);
+    }
+    ranked.sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    for(const [id] of ranked.slice(0,AUTO_FOCUS_PICKS))if(!order.includes(id))order.push(id);
+  }
+  if(!order.length){
+    // Older callers: screen the measured DPS and the measured support-free DPS.
+    const control={sliceMs:12,cancelled:()=>!alive()};
+    const formation=new Map();
+    plan.cells.forEach((id,index)=>{if(id)formation.set(id,index)});
+    const liveUnits={};
+    for(const unit of source)liveUnits[unit.id]={...unit,position:formation.get(unit.id),element:plan.elements[unit.id]||unit.element};
+    const standalone={...liveUnits};
+    Object.assign(liveUnits,lodgers);
+    const alone=new Map(Object.keys(standalone).map((id,index)=>[id,index*20+2]));
+    async function screen(list,positions,seconds,samples){
+      const byId=await snapshot.estimateDpsByUnit({...snapshot.state,units:list,equipment:snapshot.state.equipment},seconds,{positions,samples},snapshot.combat,control);
+      if(!byId||!alive())throw Error("Cancelled");
+      return byId;
+    }
+    const current=await screen(liveUnits,formation,AUTO_SCREEN_SECONDS,AUTO_SCREEN_SAMPLES);
+    if(!alive())throw Error("Cancelled");
+    const solo=await screen(standalone,alone,ALONE_SECONDS,ALONE_SAMPLES);
+    for(const list of [topFocuses(solo,units,lodgers,ignored,AUTO_FOCUS_PICKS),topFocuses(current,units,lodgers,ignored,AUTO_FOCUS_PICKS)])
+      for(const id of list)if(!order.includes(id))order.push(id);
+  }
   if(!order.length)return searchRun(board,plan,alive);
   let best=null,bestScore=-Infinity;
   for(const [index,focus] of order.entries()){

@@ -3,6 +3,7 @@ import {createGoals,showMetrics} from "./goal-ui.mjs";
 import {goalLabel} from "./goals.mjs";
 import {attachLive} from "./live-ui.mjs";
 import {inspectAchievements} from "./achievements.mjs";
+import {endgamePower,prepareTemplates} from "./endgame.mjs";
 import {runOptimizer,parseRuns} from "./optimizer.mjs";
 
 const css=document.createElement("link");
@@ -358,7 +359,13 @@ export function mountOptimizer(host){
       if(!isOpen())return;
       const startingIds=host.liveUnits().map(u=>u.id).sort().join(",");
       const getSnapshot=()=>host.snapshot();
-      await runOptimizer({...host,...config,allowWaste,turbo:fast,coverage,runs,passDone,stopAfterRun:()=>early,verifying,snapshot:getSnapshot,
+      const endgameBoards={
+        endgamePower:unit=>endgamePower(unit,{storage:localStorage}),
+        prepareEndgamePower:async(units,alive)=>{
+          await prepareTemplates(units,{cancelled:()=>!alive(),storage:localStorage});
+        }
+      };
+      await runOptimizer({...host,...endgameBoards,...config,allowWaste,turbo:fast,coverage,runs,passDone,stopAfterRun:()=>early,verifying,snapshot:getSnapshot,
         rosterOk:()=>startingIds===host.liveUnits().map(u=>u.id).sort().join(","),mode:mode.value,focus:selected,
         isOpen,name,progress,compare,question:(_,msg)=>{verifying();body.replaceChildren();node(body,"p","sa-note",msg);return wait(false)}});
     }finally{cancel()}

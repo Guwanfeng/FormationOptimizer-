@@ -1,6 +1,6 @@
 import {soloAllIds,soloAllOpen,soloReach,SOLO_ALL} from "../systems/satellite-all.js";
 import {isSpecialUnit,raidMemberIds,satelliteBest,satelliteDefinition,satelliteEquipped} from "../systems/satellite.js";
-import {alonePositions,cultivationState,prepareTemplates,cachedTemplate,templateFor} from "./endgame.mjs";
+import {cultivationState,endgamePower,endgamePowerWithUses,endgameProfileSignature,endgamePowers,prepareTemplates} from "./endgame.mjs";
 const interval=300;
 
 // Sends characters against the Satellite Angels one by one, through the game's own start function.
@@ -155,19 +155,16 @@ export function mountAutoSolo(host,attempt=0){
 // QoL automation. Mounted from runtime.js through mountQolAuto(host).
 // Pure planners are exported for tests; every game change goes through host.
 // Endgame cultivation: resources (elixirs, favorite, room plates/CDs, star
-// observation, hunt slots, invitations) are allocated by simulated endgame
-// team damage: Lv 999, zenith panel, best Q7 gear template, current collection.
+// observation, hunt slots, invitations) are allocated by intrinsic endgame power:
+// Lv 999 + zenith panel + best Q7 gear template, support-free, with no collection,
+// elixir, favorite or lineup bonus. Player progress never changes the ranking.
 // ============================================================================
 const QA_KEY="saQolAuto";
 export const QA_ELIXIRS=["attack_up","speed_up","crit_rate_up","crit_mult_up"];
 export const QA_HUNT_ORDER=["star","relic","sacrament","pin","sticker","plate","cd","lamp"];
 export const QA_GUEST_PLACES=["window","rack","pouf"];
-const QA_ELIXIR_SECONDS=35;
-// Endgame profile: every character is simulated without ally support in the game's own
-// "alone" layout, so the current formation's support links cannot inflate its ranking.
-const QA_ALONE_SECONDS=30;
-const QA_ALONE_SAMPLES=3;
-const QA_SIM_SLICE_MS=15;
+// Endgame profile: each character is scored on its own with the game's own support-free
+// estimate, so allies, collection bonuses and elixirs cannot inflate its ranking.
 
 const QA_TEXT={
  panel:"QoL 自动化",open:"自动化",close:"关闭",
@@ -175,7 +172,7 @@ const QA_TEXT={
  invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择无支援终局伤害最高的伙伴。",
  gear:"全员推荐装备",gearHint:"为所有伙伴换上当前可用的最佳装备。不会卸下专属装备。",
  salvage:"分解装备",salvageHint:"分解所选品质及以下、未受保护的装备。已装备、已锁定、重铸中、专属和 Q7 装备不会被分解。",
- elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存分配到模拟终局全队伤害最高的方案上（Lv 999、天顶面板、各自最佳 Q7 装备模板、当前收藏加成）。",
+ elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存投给无支援终局伤害提升最大的伙伴（Lv 999、天顶面板、各自最佳 Q7 装备模板，不计收藏与已有灵药加成）。",
  elixirRun:"计算并分配",elixirApply:"应用分配",elixirCancel:"放弃",
  room:"布置房间",roomHint:"按无支援终局伤害分配房间资源：伤害最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按伤害排序。",
  star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且无支援终局伤害最高的伙伴。",
@@ -301,46 +298,35 @@ export function mountQolAuto(host){
  };
  const nameOf=id=>state().units?.[id]?.name||id;
  function say(text){statusText=text||"";if(statusEl)statusEl.textContent=text||(settings.enabled?QA_TEXT.ready:QA_TEXT.off)}
- // ---- endgame cultivation profile ----
- // Signature of everything that changes the simulated endgame team damage.
- function profileSignature(){
-  const s=state();
-  const units=host.owned().filter(unit=>unit.constellation>0).map(unit=>[unit.id,unit.rare,unit.baseAttack,unit.baseSpeed,unit.baseCritRate,unit.baseCritMult,unit.trait||null,unit.permanentItemUses||{},Math.floor((Number(unit.favoriteSeconds)||0)/3600),unit.position,unit.element,unit.elementOptions||null,unit.host?.id||null]);
-  return JSON.stringify([units,s.relics?.byUnit||null,s.sacraments?.byUnit||null,s.stars?.byUnit||null,s.achievements?.earned||null,s.pinboard||null,s.satellite?.byUnit||null,s.asterism?.units||null,s.room?.lamps||null]);
- }
- function unitPower(unit){
-  const id=String(unit?.id);
-  if(profile?.fresh&&profile.dps&&Number.isFinite(profile.dps[id]))return profile.dps[id];
-  try{return templateFor(unit).power}catch{return lv1Power(host.levelOne(unit))}
- }
- function endgamePower(unit){return unitPower(unit)}
- function ownedEntries(){
-  return host.owned().filter(unit=>unit.constellation>0).map(unit=>({id:unit.id,rare:unit.rare,power:unitPower(unit),unit}));
- }
- async function ensureCultivation(){
-  if(disposed)return false;
-  const units=host.owned().filter(unit=>unit.constellation>0);
-  if(!units.length){profile=null;return false}
-  const missing=units.some(unit=>{try{return !cachedTemplate(unit)}catch{return false}});
-  if(missing){
-   if(endNote)endNote.textContent=QA_TEXT.cultivating;
-   await prepareTemplates(units,{cancelled:()=>disposed,storage:localStorage});
-   if(disposed)return false;
-  }
-  const sig=profileSignature();
-  if(profile?.sig===sig){profile.fresh=true;return true}
-  if(endNote)endNote.textContent=QA_TEXT.cultivating;
-  const evalState=cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
-  const alone=alonePositions(evalState.units);
-  const sim=await host.dps(evalState,QA_ALONE_SECONDS,{positions:alone,samples:QA_ALONE_SAMPLES},{getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses},{sliceMs:QA_SIM_SLICE_MS,cancelled:()=>disposed});
-  if(!sim||disposed)return false;
-  const dps={};let total=0;
-  for(const [id,value] of sim){const amount=Math.max(0,Number(value)||0);dps[String(id)]=amount;total+=amount}
-  profile={sig,dps,total,at:Date.now(),fresh:false};
-  // The simulation takes a few hundred milliseconds; only mark it fresh when nothing changed meanwhile.
-  profile.fresh=profile.sig===profileSignature();
-  return true;
- }
+// ---- endgame profile ----
+// Only which characters exist and their zenith panel matter: collection, elixirs, favorite
+// progress, stars, room, pinboard, satellite and lineup never change the intrinsic power,
+// so changing them does not reshuffle the endgame ranking.
+function ownedUnits(){return host.owned().filter(unit=>unit.constellation>0)}
+function profileSignature(){return endgameProfileSignature(ownedUnits())}
+function unitPower(unit){
+ const id=String(unit?.id);
+ if(profile?.fresh&&profile.dps&&Number.isFinite(profile.dps[id]))return profile.dps[id];
+ try{return endgamePower(unit,{storage:localStorage})}catch{return lv1Power(host.levelOne(unit))}
+}
+function ownedEntries(){
+ return ownedUnits().map(unit=>({id:unit.id,rare:unit.rare,power:unitPower(unit),unit}));
+}
+async function ensureCultivation(){
+ if(disposed)return false;
+ const units=ownedUnits();
+ if(!units.length){profile=null;return false}
+ if(endNote)endNote.textContent=QA_TEXT.cultivating;
+ await prepareTemplates(units,{onProgress:(done,count)=>{if(endNote&&count>done)endNote.textContent=QA_TEXT.templateWorking+" "+done+" / "+count},cancelled:()=>disposed,storage:localStorage});
+ if(disposed)return false;
+ const sig=profileSignature();
+ if(profile?.sig===sig){profile.fresh=true;return true}
+ if(endNote)endNote.textContent=QA_TEXT.cultivating;
+ const {dps,total}=endgamePowers(units,{storage:localStorage});
+ if(disposed)return false;
+ profile={sig,dps,total,at:Date.now(),fresh:true};
+ return true;
+}
  function renderEnd(){
   if(!endNote)return;
   if(!settings.enabled){endNote.textContent=QA_TEXT.off;return}
@@ -360,7 +346,7 @@ export function mountQolAuto(host){
   const ids=host.invOffer(row.rare).filter(id=>s.units[id]);
   if(!ids.length)return false;
   let best=null,score=-1;
-  for(const id of ids){const power=endgamePower(s.units[id]);if(best===null||power>score){best=id;score=power}}
+  for(const id of ids){const power=unitPower(s.units[id]);if(best===null||power>score){best=id;score=power}}
   if(!best||!host.invite(row.rare,best))return false;
   host.refreshInvites?.();
   host.refreshCollection?.();
@@ -585,88 +571,62 @@ export function mountQolAuto(host){
   for(const id of QA_ELIXIRS){const count=Math.max(0,Math.floor(Number(state().itemInventory?.[id])||0));inventory[id]=count;total+=count}
   return {inventory,total};
  }
- function inventorySignature(){const {inventory}=inventoryNow();return QA_ELIXIRS.map(id=>inventory[id]).join("|")}
- function cultivationNow(){
-  return cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
- }
- async function computeElixirPlan(ctrl,onStep){
+function inventorySignature(){const {inventory}=inventoryNow();return QA_ELIXIRS.map(id=>inventory[id]).join("|")}
+async function computeElixirPlan(ctrl,onStep){
   const m=await systems();
   const {inventory,total}=inventoryNow();
   if(!total)return null;
   onStep?.(QA_TEXT.templateWorking);
-  const units=Object.values(host.snapshotState().units||{});
+  const live=state();
+  const units=Object.values(live.units||{});
   await prepareTemplates(units,{onProgress:(done,count)=>onStep?.(QA_TEXT.templateWorking+" "+done+" / "+count),cancelled:()=>ctrl.cancelled(),storage:localStorage});
   if(ctrl.cancelled())return null;
-  const evalState=cultivationNow();
-  const control={sliceMs:15,cancelled:()=>ctrl.cancelled()};
-  const helpers={getBaseStats:host.baseStats,getRowBonuses:host.rowBonuses};
-  const runSim=target=>host.dps(target,QA_ELIXIR_SECONDS,{samples:1},helpers,control);
   onStep?.(QA_TEXT.elixirWorking);
-  const baseline=await runSim(evalState);
-  if(!baseline||ctrl.cancelled())return null;
+  // Intrinsic endgame state: no collection, elixir, favorite or lineup bonus. Each character is
+  // scored on its own support-free power, so an elixir goes where it raises endgame power most.
+  const evalState=cultivationState({state:host.snapshotState()},{storage:localStorage}).state;
   const ids=Object.keys(evalState.units);
-  const solo=profile&&profile.sig===profileSignature()?profile.dps:null;
-  const info={};
-  for(const id of ids){
-   const unit=evalState.units[id];
-   const dps=solo&&Number.isFinite(solo[id])?solo[id]:Number(baseline.get(id))||0;
-   info[id]={unit,base:host.baseStats(unit),dps};
-  }
-  const shareIds=[];
-  for(const id of ids){
-   try{const profile=host.abilityProfile(evalState.units[id]);if(profile?.isShare||Number(evalState.units[id].equipmentCombat?.share)>0)shareIds.push(id)}catch{}
-  }
   const alloc={};
   const amountOf=(id,type)=>(alloc[id]&&alloc[id][type])||0;
-  const buildState=()=>{
-   const units={};
-   for(const id of ids){
-    const entry=info[id],extra=alloc[id];
-    units[id]=extra?{...entry.unit,permanentItemUses:{...entry.unit.permanentItemUses,...extra}}:entry.unit;
-   }
-   return {...evalState,units};
+  const liveUses=id=>live.units?.[id]?.permanentItemUses||{};
+  const usesOf=id=>{
+   const lives=liveUses(id),extra=alloc[id];
+   if(!extra)return lives;
+   const out={...lives};
+   for(const [type,value] of Object.entries(extra))out[type]=(Number(lives[type])||0)+value;
+   return out;
   };
+  const powerOf=id=>endgamePowerWithUses(evalState.units[id],usesOf(id),{storage:localStorage});
+  const powerNow={};
+  for(const id of ids)powerNow[id]=powerOf(id);
   const remaining={...inventory};
   for(const type of QA_ELIXIRS){
    if(remaining[type]<=0)continue;
-   for(let round=0;round<3&&remaining[type]>0;round++){
-    const ranked=[];
-    for(const id of ids){
-     const entry=info[id];
-     const room=m.challenge.permanentItemRoom(entry.unit,type)-amountOf(id,type);
-     if(room<=0||!(entry.dps>0))continue;
-     const gain=elixirMarginals(entry.unit,entry.base)[type];
-     if(!(gain>0))continue;
-     ranked.push({id,score:entry.dps*gain});
-    }
-    ranked.sort((a,b)=>b.score-a.score);
-    const picks=[];let count=0;
-    const add=id=>{if(!id||picks.includes(id)||count>=6)return;const entry=info[id];if(!entry)return;const room=m.challenge.permanentItemRoom(entry.unit,type)-amountOf(id,type);if(room<=0)return;picks.push(id);count++};
-    for(const item of ranked.slice(0,3))add(item.id);
-    const topDps=ids.slice().sort((a,b)=>info[b].dps-info[a].dps).slice(0,2);
-    for(const id of topDps)if(info[id].dps>0)add(id);
-    for(const id of shareIds.slice(0,2))add(id);
-    if(!picks.length)break;
+   for(let round=0;round<64&&remaining[type]>0;round++){
     let best=null;
-    for(let index=0;index<picks.length;index++){
-     const id=picks[index],entry=info[id];
-     const room=m.challenge.permanentItemRoom(entry.unit,type)-amountOf(id,type);
+    for(const id of ids){
+     const unit=evalState.units[id];
+     const room=m.challenge.permanentItemRoom(live.units?.[id]||unit,type)-amountOf(id,type);
      if(room<=0)continue;
+     const before=powerNow[id]||0;
+     if(!(before>0))continue;
      const amount=Math.min(remaining[type],room);
-     onStep?.(QA_TEXT.elixirWorking+" · "+QA_TEXT.items[type]+" "+(index+1)+"/"+picks.length);
      const previous=amountOf(id,type);
      (alloc[id]||={})[type]=previous+amount;
-     const result=await runSim(buildState());
+     const after=powerOf(id);
      if(previous)alloc[id][type]=previous;else delete alloc[id][type];
-     if(!result||ctrl.cancelled())return null;
-     let total=0;for(const value of result.values())total+=value;
-     if(!best||total>best.total+1e-9)best={id,amount,total};
+     if(ctrl.cancelled())return null;
+     const gain=after-before;
+     if(gain>0&&(!best||gain>best.gain+1e-12))best={id,amount,gain};
     }
     if(!best)break;
     (alloc[best.id]||={})[type]=amountOf(best.id,type)+best.amount;
     remaining[type]-=best.amount;
+    powerNow[best.id]=powerOf(best.id);
+    onStep?.(QA_TEXT.elixirWorking+" · "+QA_TEXT.items[type]);
    }
   }
+  for(const id of Object.keys(alloc))if(!Object.keys(alloc[id]).length)delete alloc[id];
   return {inventory,alloc};
  }
  function planLines(plan){

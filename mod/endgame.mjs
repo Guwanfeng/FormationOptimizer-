@@ -1,7 +1,10 @@
-// Endgame cultivation model: every character at Lv 999 with the Zenith ("towards the summit")
-// panel and their own best Q7 gear template. Resources (elixirs, favorite, room, stars, hunts)
-// are allocated by simulating team damage on this state; formation evaluation stays live.
-// Pure calculations only; no game state is modified.
+// Endgame evaluation model: every character at Lv 999 with the Zenith ("towards the summit")
+// panel and their own best Q7 gear template. Only the character's own panel and that gear
+// count: collection bonuses (relics, sacraments, stars, room, pinboard, satellite, asterism,
+// achievements), elixirs, favorite time and lineup position are deliberately left out, so the
+// result is the character's intrinsic endgame strength and does not depend on player progress.
+// Power is the game's own support-free estimate (estimateEquipmentCombat), evaluated per
+// character on its own; no ally can buff or feed it. Pure calculations; no game state is modified.
 import {EQUIPMENT_STATS,EQUIPMENT_BASES,EQUIPMENT_QUALITY_FACTORS,EQUIPMENT_Q6_BOOST,EQUIPMENT_SPECIALS,EQUIPMENT_VERSION,applicableEquipmentStats,applicableEquipmentSpecials,expandedEquipmentTargets,equipmentExtensionDirections,isEquipmentShareTrait,equipmentSpecialEffects} from "../systems/equipment-definitions.js";
 import {createEquipmentState,getEquipmentModifiers} from "../systems/equipment.js";
 import {planBestGearSteps} from "../systems/equipment-advisor.js";
@@ -15,16 +18,17 @@ import {normalizePinboardState} from "../systems/pinboard.js";
 import {normalizeSatelliteState} from "../systems/satellite.js";
 import {normalizeAsterismState} from "../systems/asterism.js";
 
-export const ENDGAME_TEMPLATE_VERSION=1;
+export const ENDGAME_TEMPLATE_VERSION=2;
 export const ENDGAME_LEVEL=999;
-// Support-free layout used by the game's own "alone" estimate: every character sits in the
-// centre column four rows apart, so no ally is inside any ability's reach.
+// Legacy support-free layout: every character sits in the centre column four rows apart.
+// Kept for callers that still simulate the old combined layout; endgame power no longer uses it.
 export function alonePositions(units){
  const ids=Array.isArray(units)?units.map(unit=>unit.id):Object.keys(units||{});
  return new Map(ids.map((id,index)=>[id,index*20+2]));
 }
 const CACHE_KEY="saQolTemplates";
 const round=value=>Math.round(value*1e6)/1e6;
+const count=value=>Math.max(0,Math.floor(Number(value)||0));
 
 // Zenith panel: base stats and ability value replaced by the zenith row, like writeZenith does.
 export function zenithUnit(unit){
@@ -38,11 +42,22 @@ export function zenithUnit(unit){
 export function endgameUnit(unit){
  return {...zenithUnit(unit),constellation:ENDGAME_LEVEL};
 }
-// Base stats used by the simulator for an endgame unit without elixirs.
-export function endgameBase(unit){
+// Intrinsic endgame unit: only the panel and the level. Everything the player has collected or
+// invested (elixirs, favorite time, relics, stars, room, pinboard, satellite, asterism,
+// achievements) is stripped so it cannot influence the result.
+export function cleanEndgameUnit(unit){
+ const out={...endgameUnit(unit),permanentItemUses:{},favoriteSeconds:0,favoriteSecondsRemainder:0,activeBuffs:[],host:null,satelliteDamage:1};
+ delete out.relicBonuses;delete out.starMultiplier;delete out.achievementBonuses;delete out.pinBonuses;delete out.lightBonuses;
+ return out;
+}
+// Base stats used by the simulator for a unit at the endgame panel. With elixir uses the same
+// permanent bonuses as the game's getBaseStatsWithConstellation apply (attack ×101 at Lv 999).
+export function endgameBase(unit,uses=null){
  const z=zenithUnit(unit);
- const critMult=typeof z.baseCritMult==="number"&&Number.isFinite(z.baseCritMult)?z.baseCritMult:3;
- return {attack:(Number(z.baseAttack)||0)*101,speed:Number(z.baseSpeed)||0,critRate:Math.min(100,Number(z.baseCritRate)||0),critMult};
+ const u=uses||{};
+ const attack=count(u.attack_up)*100,speed=count(u.speed_up),critRate=count(u.crit_rate_up)/50,critMult=count(u.crit_mult_up)/100;
+ const baseCritMult=typeof z.baseCritMult==="number"&&Number.isFinite(z.baseCritMult)?z.baseCritMult:3;
+ return {attack:((Number(z.baseAttack)||0)+attack)*(ENDGAME_LEVEL===999?101:1+100*((ENDGAME_LEVEL-1)/998)),speed:(Number(z.baseSpeed)||0)+speed,critRate:Math.min(100,(Number(z.baseCritRate)||0)+critRate),critMult:baseCritMult+critMult};
 }
 
 function combos(items,size,start=0,current=[],out=[]){
@@ -114,13 +129,14 @@ export function templateCandidates(unit){
 function equipmentOwner(items,equipped){
  return {migrated:false,items,inbox:[],equipped,pending:null,sets:[null,null,null],seenSpecials:[],policy:null,found:0,suspended:0,bestOverkill:1,inheritedJewelAttack:0};
 }
-// Search the best template for one unit with the game's own gear advisor scoring.
+// Search the best template for one unit with the game's own gear advisor scoring, on the
+// intrinsic endgame panel only (no collection, elixir or favorite bonuses).
 export function computeTemplate(unit){
- const eu=endgameUnit(unit);
+ const eu=cleanEndgameUnit(unit);
  const items=templateCandidates(eu);
  const state=createEquipmentState();
  state.byUnit[String(eu.id)]=equipmentOwner(items,{weapon:null,jewel:null});
- const base=endgameBase(unit);
+ const base=endgameBase(eu);
  const walk=planBestGearSteps(state,[eu],()=>({base,supportRate:0,elements:0}));
  let step=walk.next();
  while(!step.done)step=walk.next();
@@ -136,7 +152,7 @@ export function computeTemplate(unit){
  const pick=item=>item?{base:item.baseType,affixes:item.affixes.map(roll=>roll.stat),specials:equipmentSpecialEffects(item).map(effect=>effect.id)}:null;
  return {weapon:pick(weapon),jewel:pick(jewel),power:Math.max(0,Number(combat?.supportedDps)||0)};
 }
-// Template cache, keyed by unit id and invalidated when the unit's own panel data changes.
+// Template cache, keyed by unit id and invalidated when the effective endgame panel changes.
 let cache=null;
 function loadTemplates(storage=globalThis.localStorage){
  if(cache)return cache;
@@ -149,7 +165,8 @@ function saveTemplates(storage=globalThis.localStorage){
  try{storage?.setItem(CACHE_KEY,JSON.stringify(cache))}catch{}
 }
 function unitSignature(unit){
- return [unit?.baseAttack,unit?.baseSpeed,unit?.baseCritRate,unit?.baseCritMult,JSON.stringify(unit?.trait||null)].join("|");
+ const z=zenithUnit(unit);
+ return [z?.baseAttack,z?.baseSpeed,z?.baseCritRate,z?.baseCritMult,JSON.stringify(z?.trait||null)].join("|");
 }
 export function cachedTemplate(unit,{storage=globalThis.localStorage}={}){
  if(!unit||unit.id===undefined)return null;
@@ -171,6 +188,7 @@ export function powerOf(unit,options){
 }
 export function resetTemplateCache(storage=globalThis.localStorage){
  cache=null;
+ rigCache.clear();
  try{storage?.removeItem(CACHE_KEY)}catch{}
 }
 export function gearFor(unit,entry=templateFor(unit)){
@@ -179,6 +197,53 @@ export function gearFor(unit,entry=templateFor(unit)){
   weapon:makeItem(eu,"weapon",entry.weapon.base,entry.weapon.affixes,entry.weapon.specials),
   jewel:makeItem(eu,"jewel",entry.jewel.base,entry.jewel.affixes,entry.jewel.specials),
  };
+}
+// Cached template gear (modifiers) per unit and panel signature, so repeated power queries are cheap.
+const rigCache=new Map();
+function rigFor(unit,{storage=globalThis.localStorage}={}){
+ const entry=templateFor(unit,{storage});
+ const id=String(unit.id),key=id+"|"+entry.sig;
+ let rig=rigCache.get(key);
+ if(!rig){
+  const eu=cleanEndgameUnit(unit);
+  const {weapon,jewel}=gearFor(unit,entry);
+  const equipment=createEquipmentState();
+  equipment.byUnit[id]=equipmentOwner([weapon,jewel],{weapon:weapon.instanceId,jewel:jewel.instanceId});
+  rig={eu,mods:getEquipmentModifiers(equipment,id)};
+  if(rigCache.size>1200)rigCache.delete(rigCache.keys().next().value);
+  rigCache.set(key,rig);
+ }
+ return rig;
+}
+// Support-free endgame power of one character: Lv 999 zenith panel, best Q7 templates, no
+// collection / elixir / favorite / ally bonus. Deterministic and independent of player progress.
+export function endgamePower(unit,{storage=globalThis.localStorage}={}){
+ if(!unit)return 0;
+ const {eu,mods}=rigFor(unit,{storage});
+ const combat=estimateEquipmentCombat(eu,endgameBase(unit),mods,{},{},null,{supportRate:0,elements:0});
+ return Math.max(0,Number(combat?.supportedDps)||0);
+}
+// Same model with a given set of elixir uses applied (used to plan elixir allocations).
+export function endgamePowerWithUses(unit,uses,{storage=globalThis.localStorage}={}){
+ if(!unit)return 0;
+ const {eu,mods}=rigFor(unit,{storage});
+ const combat=estimateEquipmentCombat({...eu,permanentItemUses:{...uses}},endgameBase(unit,uses),mods,{},{},null,{supportRate:0,elements:0});
+ return Math.max(0,Number(combat?.supportedDps)||0);
+}
+// Signature of everything the endgame powers depend on: which units are owned and their
+// effective zenith panel. Collection, elixirs, favorite progress, room, pinboard, stars and
+// lineup never change it, so the endgame profile stays stable while those change.
+export function endgameProfileSignature(units){
+ return JSON.stringify((units||[]).map(unit=>[String(unit?.id),unitSignature(unit)]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
+}
+// Pure endgame powers for a list of characters (id -> DPS, plus the sum).
+export function endgamePowers(units,{storage=globalThis.localStorage}={}){
+ const dps={};let total=0;
+ for(const unit of units||[]){
+  const value=endgamePower(unit,{storage});
+  dps[String(unit.id)]=value;total+=Math.max(0,Number(value)||0);
+ }
+ return {dps,total};
 }
 // Compute missing templates for a list of units in time-sliced chunks.
 export async function prepareTemplates(units,{onProgress,cancelled,storage=globalThis.localStorage,sliceMs=12}={}){
@@ -205,11 +270,9 @@ export async function prepareTemplates(units,{onProgress,cancelled,storage=globa
  onProgress?.(done,missing.length);
  return true;
 }
-// Endgame cultivation state. Every owned character (lodgers included) is evaluated at Lv 999
-// with the zenith panel and their best Q7 gear template; existing elixir uses, favorite time and
-// the current collection (relics, sacraments, stars, pinboard, achievements, room lamps,
-// satellite, asterism) stay as they are, because they are part of the endgame objective.
-// Transient buffs are cleared. The live state is never modified.
+// Clean endgame state for running the game's simulator: every owned character (lodgers
+// included) at Lv 999 with the zenith panel and best Q7 gear templates, with every collection
+// and progression bonus removed and transient buffs cleared. The live state is never modified.
 export function cultivationState(snapshot,{storage=globalThis.localStorage}={}){
  const live=snapshot?.state||{};
  const equipment=createEquipmentState();
@@ -219,19 +282,19 @@ export function cultivationState(snapshot,{storage=globalThis.localStorage}={}){
   const entry=templateFor(unit,{storage});
   const {weapon,jewel}=gearFor(unit,entry);
   equipment.byUnit[String(id)]=equipmentOwner([weapon,jewel],{weapon:weapon.instanceId,jewel:jewel.instanceId});
-  units[id]={...endgameUnit(unit),activeBuffs:[]};
+  units[id]={...cleanEndgameUnit(unit),activeBuffs:[]};
  }
- for(const [id,unit] of Object.entries(units))unit.equipmentCombat=getEquipmentModifiers(equipment,String(id));
+ for(const id of Object.keys(units))units[id].equipmentCombat=getEquipmentModifiers(equipment,id);
  const state={
   units,lodgers:{},equipment,
-  achievements:live.achievements?structuredClone(live.achievements):{earned:{}},
-  relics:normalizeRelicState(live.relics),
-  sacraments:normalizeRelicState(live.sacraments),
-  stars:normalizeStarState(live.stars),
-  room:normalizeRoomState(live.room),
-  pinboard:normalizePinboardState(live.pinboard),
-  satellite:normalizeSatelliteState(live.satellite),
-  asterism:normalizeAsterismState(live.asterism),
+  achievements:{earned:{}},
+  relics:normalizeRelicState(undefined),
+  sacraments:normalizeRelicState(undefined),
+  stars:normalizeStarState(undefined),
+  room:normalizeRoomState(undefined),
+  pinboard:normalizePinboardState(undefined),
+  satellite:normalizeSatelliteState(undefined),
+  asterism:normalizeAsterismState(undefined),
  };
  return {...snapshot,state};
 }

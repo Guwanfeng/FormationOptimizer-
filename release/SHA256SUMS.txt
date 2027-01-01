@@ -1,3 +1,2 @@
-3b102c708e8bf19872a30ccdd387c30126ae5d8f318962684318b6d8cdb93d09  FormationOptimizer/FormationOptimizer.exe
-4f8668ee3e287d1ec6bfcf3956f6bbe012f1afca4b0547cb7dd93497e3bfa19b  FormationOptimizer-zh-CN-Windows-x64.zip
-e1608923e70893a8b9d9e60f23678f3bb0e44638803dd8d3e27d63282df15708  StarlitQoL-v1.3.5-Modloader-zh-CN.zip
+2652173e0bb813337c8ac84b461c0b536eec8c925b93ad3b73ad5a597b5453ce  FormationOptimizer-zh-CN-Windows-x64.zip
+da6096f56f2ceda08ac31de3d0e8d779d1ef91a5aa171b18557e21d5ca29be7d  StarlitQoL-v1.3.6-Modloader-zh-CN.zip
