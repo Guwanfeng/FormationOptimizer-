@@ -256,10 +256,10 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `b68a9ff79c4eeadcfa7e76d0c9d02dcc0ba4e859f8233b8ecc87b1c330478df7` |
-| `StarlitQoL-v1.3.9-Modloader-zh-CN.zip` | `caa151a7fe0f82c3d8c919e2bb559d91f51714d0c656145fde5da1bc7326f503` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `9d7bcdf9df4f35eb361a89ec90c68d3d3d4876ce3b4d6a033adbdf301d0a44d0` |
+| `StarlitQoL-v1.3.9-Modloader-zh-CN.zip` | `fd93f23c451c2fda2cd09cc57a3b1467f26f036806b6f27d40cdbcf24c699753` |
 
-其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `982fd9f828a09bae918a5e68a032528a7f4ee407312d231d34b08c4453a045a6`。
+其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `2229fe842bb4b861e854a4c95760546241d931905d240c57dff0ed88f8cee642`。
 
 ---
 

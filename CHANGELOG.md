@@ -2,7 +2,8 @@
 
 - **深度优化编队加入从零构造的 5×5 核心方阵**：此前搜索以当前编队为起点和 DPS 基准，容易停在局部最优。现在每次深度优化会先按终局固有强度挑出前 4 名主 C 候选，用游戏原生的「辅助 → 主 C」收益矩阵挑出各自最强的 24 名辅助，以 5×5 核心方阵（主 C 居中、周围乘区辅助、同属性共鸣行）构造骨架，再用游戏的零浪费合法性矩阵做全盘分配扩展至全部已拥有角色；40 秒快速初筛后把最优 2 套作为新种子接入原有搜索。当前编队仍作为最终 DPS 下限，不会应用更差的结果；不新增开关。
 - **修正终局编队桥接的棋盘容量**：`formationPlan()` 由固定 285 格改为按角色表动态取值，避免第 286 位及以后的角色在终局编队搜索中被漏掉。
-- **重新打包**：`StarlitQoL-v1.3.9-Modloader-zh-CN.zip`（caa151a7fe0f82c3d8c919e2bb559d91f51714d0c656145fde5da1bc7326f503）、`FormationOptimizer-zh-CN-Windows-x64.zip`（b68a9ff79c4eeadcfa7e76d0c9d02dcc0ba4e859f8233b8ecc87b1c330478df7）；包内 `FormationOptimizer.exe`（ab82c1c62a376055873682b5893ae484bb3c4db2102dfced5774681319307e37）。
+- **修复深度优化点击后界面立即关闭的崩溃（同版本覆盖更新）**：冷启动的 40 秒快速初筛被放在了 `searchRun()` 中 `measure()` 所需变量声明之前，点击深度优化时抛出 `ReferenceError: Cannot access 'measured' before initialization`，导致搜索中断、面板关闭。现已把初筛移到 `baseline` 与 `measure()` 绑定完成之后执行，并新增覆盖完整 `search()` 流程的回归测试（`test-coldstart.mjs`），全量测试 39 项通过。
+- **重新打包（覆盖同版本资产）**：`StarlitQoL-v1.3.9-Modloader-zh-CN.zip`（fd93f23c451c2fda2cd09cc57a3b1467f26f036806b6f27d40cdbcf24c699753）、`FormationOptimizer-zh-CN-Windows-x64.zip`（9d7bcdf9df4f35eb361a89ec90c68d3d3d4876ce3b4d6a033adbdf301d0a44d0）；包内 `FormationOptimizer.exe`（2229fe842bb4b861e854a4c95760546241d931905d240c57dff0ed88f8cee642）。
 
 ## v1.3.8-zh.1（2027-01-01）
 
