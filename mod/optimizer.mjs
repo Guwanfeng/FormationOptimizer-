@@ -655,7 +655,7 @@ export function tidyBoosts(plan,board,units,keep){
 // the strongest intrinsic characters (the Angels) are always tried. Up to AUTO_FOCUS_PICKS
 // candidates each get one search and the best verified plan under the chosen goal wins.
 // Older callers without endgamePower keep the measured support-free screen.
-const AUTO_FOCUS_PICKS=2;
+const AUTO_FOCUS_PICKS=3;
 const AUTO_SCREEN_SECONDS=40;
 const AUTO_SCREEN_SAMPLES=2;
 const ALONE_SECONDS=30;

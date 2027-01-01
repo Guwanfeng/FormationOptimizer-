@@ -1,6 +1,6 @@
 import {soloAllIds,soloAllOpen,soloReach,SOLO_ALL} from "../systems/satellite-all.js";
 import {isSpecialUnit,raidMemberIds,satelliteBest,satelliteDefinition,satelliteEquipped} from "../systems/satellite.js";
-import {cultivationState,endgamePower,endgamePowerWithUses,endgameProfileSignature,endgamePowers,prepareTemplates} from "./endgame.mjs";
+import {ENDGAME_TEMPLATE_VERSION,cultivationState,endgameFormationSearch,endgamePower,endgamePowerWithUses,endgameProfileSignature,endgamePowers,prepareTemplates} from "./endgame.mjs";
 const interval=300;
 
 // Sends characters against the Satellite Angels one by one, through the game's own start function.
@@ -156,33 +156,37 @@ export function mountAutoSolo(host,attempt=0){
 // Pure planners are exported for tests; every game change goes through host.
 // Endgame cultivation: resources (elixirs, favorite, room plates/CDs, star
 // observation, hunt slots, invitations) are allocated by intrinsic endgame power:
-// Lv 999 + zenith panel + best Q7 gear template, support-free, with no collection,
-// elixir, favorite or lineup bonus. Player progress never changes the ranking.
+// Lv 999 + zenith panel + best Q7 gear template + own amplified ability + best
+// elemental resonance, with no ally buff, collection, elixir, favorite or lineup
+// bonus. Player progress never changes the ranking. The true endgame team damage
+// ceiling is verified once by the game's simulator on the endgame roster.
 // ============================================================================
 const QA_KEY="saQolAuto";
+const QA_ENDGAME_KEY="saQolEndgameTeam";
 export const QA_ELIXIRS=["attack_up","speed_up","crit_rate_up","crit_mult_up"];
 export const QA_HUNT_ORDER=["star","relic","sacrament","pin","sticker","plate","cd","lamp"];
 export const QA_GUEST_PLACES=["window","rack","pouf"];
-// Endgame profile: each character is scored on its own with the game's own support-free
-// estimate, so allies, collection bonuses and elixirs cannot inflate its ranking.
+// Endgame profile: each character is scored on its own with its amplified self ability
+// and best resonant row, so allies, collection bonuses and elixirs cannot inflate its ranking.
 
 const QA_TEXT={
  panel:"QoL 自动化",open:"自动化",close:"关闭",
  master:"启用自动化",masterHint:"以下所有功能的总开关。弹窗、抽卡演出或离线结算期间会自动暂停。",
- invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择无支援终局伤害最高的伙伴。",
+ invite:"抽取伙伴",inviteHint:"用掉所有可用的邀请函，并从候选中选择终局伤害最高的伙伴。",
  gear:"全员推荐装备",gearHint:"为所有伙伴换上当前可用的最佳装备。不会卸下专属装备。",
  salvage:"分解装备",salvageHint:"分解所选品质及以下、未受保护的装备。已装备、已锁定、重铸中、专属和 Q7 装备不会被分解。",
- elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存投给无支援终局伤害提升最大的伙伴（Lv 999、天顶面板、各自最佳 Q7 装备模板，不计收藏与已有灵药加成）。",
+ elixir:"自动使用灵药",elixirHint:"领取灵药井的灵药，并把全部库存投给终局伤害提升最大的伙伴（Lv 999、天顶面板、各自最佳 Q7 装备模板，不计队友支援、收藏与已有灵药加成，计入自身能力与最佳共鸣）。",
  elixirRun:"计算并分配",elixirApply:"应用分配",elixirCancel:"放弃",
- room:"布置房间",roomHint:"按无支援终局伤害分配房间资源：伤害最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按伤害排序。",
- star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且无支援终局伤害最高的伙伴。",
- favorite:"设置最爱",favoriteHint:"把无支援终局伤害最高的伙伴设为最爱。",
- hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按无支援终局伤害排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
+ room:"布置房间",roomHint:"按终局伤害分配房间资源：伤害最高的伙伴挂中央铭牌（同时设为最爱），其余前六位依次挂进画框；收集目标的 CD 放入播放机和播放列表，其余按伤害排序。",
+ star:"观测星球",starHint:"观测收集目标；没有则观测最爱，再否则观测拥有星球且终局伤害最高的伙伴。",
+ favorite:"设置最爱",favoriteHint:"把终局伤害最高的伙伴设为最爱。",
+ hunt:"收集目标",huntHint:"把仍缺专属装备（且该部位还没有 Q6 装备）或藏品的伙伴放入收集目标栏位：缺专属优先，其次低稀有度优先，再按终局伤害排序。藏品顺序：星球、秘宝、秘迹、徽章、贴纸、铭牌、CD、灯。若游戏把目标重置为「仅收集装备」，会自动重新设置。",
  guests:"自动刷房间访客",guestsHint:"依次切换并记录所有缺失的房间访客画面（窗边、CD 架、蒲团），直到访客图鉴收集完整。只在主界面空闲时自动进行，弹窗或打开房间时自动暂停。",
  quality:"≤Q",unread:"含未读（NEW）",
  templateWorking:"正在准备终局模板",
- cultivating:"正在计算无支援终局伤害…",
- endTotal:"终局无支援伤害",endTop:"最高伤害",endNote:"终局培养",
+ cultivating:"正在计算终局伤害…",
+ endgameSearching:"正在搜索终局全队编队…",
+ endTotal:"终局单人伤害",endTeam:"终局全队最大伤害",endTop:"最高伤害",endNote:"终局培养",
  guestsDone:"房间访客已全部记录",guestsProgress:"房间访客：已记录 {done} / {total} · 剩余 {left}",
  kinds:{star:"星球",relic:"秘宝",sacrament:"秘迹",pin:"徽章",sticker:"贴纸",plate:"铭牌",cd:"CD",lamp:"灯"},
  items:{attack_up:"攻击",speed_up:"速度",crit_rate_up:"暴击率",crit_mult_up:"暴击倍率"},
@@ -299,9 +303,9 @@ export function mountQolAuto(host){
  const nameOf=id=>state().units?.[id]?.name||id;
  function say(text){statusText=text||"";if(statusEl)statusEl.textContent=text||(settings.enabled?QA_TEXT.ready:QA_TEXT.off)}
 // ---- endgame profile ----
-// Only which characters exist and their zenith panel matter: collection, elixirs, favorite
-// progress, stars, room, pinboard, satellite and lineup never change the intrinsic power,
-// so changing them does not reshuffle the endgame ranking.
+// Only which characters exist, their zenith panel and their element options matter:
+// collection, elixirs, favorite progress, stars, room, pinboard, satellite and the live
+// lineup never change the intrinsic power, so changing them does not reshuffle cultivation.
 function ownedUnits(){return host.owned().filter(unit=>unit.constellation>0)}
 function profileSignature(){return endgameProfileSignature(ownedUnits())}
 function unitPower(unit){
@@ -320,11 +324,43 @@ async function ensureCultivation(){
  await prepareTemplates(units,{onProgress:(done,count)=>{if(endNote&&count>done)endNote.textContent=QA_TEXT.templateWorking+" "+done+" / "+count},cancelled:()=>disposed,storage:localStorage});
  if(disposed)return false;
  const sig=profileSignature();
- if(profile?.sig===sig){profile.fresh=true;return true}
+ if(profile?.sig===sig&&profile?.endgameTeamDps>0){profile.fresh=true;return true}
  if(endNote)endNote.textContent=QA_TEXT.cultivating;
  const {dps,total}=endgamePowers(units,{storage:localStorage});
  if(disposed)return false;
  profile={sig,dps,total,at:Date.now(),fresh:true};
+ // Verify the true endgame team ceiling with the game's simulator over the endgame roster.
+ // The resulting formation stays internal and is cached by the progress-free signature;
+ // only the damage and main carry are reported.
+ const saved=()=>{try{return JSON.parse(localStorage.getItem(QA_ENDGAME_KEY)||"null")}catch{return null}};
+ const applySaved=cache=>{
+  if(!cache||cache.sig!==sig||cache.v!==ENDGAME_TEMPLATE_VERSION||!(cache.team>0))return false;
+  profile.endgameTeamDps=cache.team;profile.endgameFocus=cache.focus;
+  profile.endgameFocusDps=cache.focusDps;profile.endgameRows=cache.rows;
+  profile.endgameFormation={cells:cache.cells,elements:cache.elements};
+  return true;
+ };
+ if(applySaved(saved()))return true;
+ if(host.simulator){
+  if(endNote)endNote.textContent=QA_TEXT.endgameSearching;
+  try{
+   const found=await endgameFormationSearch(units,{
+    simulator:host.simulator(),plan:host.formationPlan?.(),alive:()=>!disposed,storage:localStorage,
+    progress:(text,i,n)=>{if(endNote&&n)endNote.textContent=QA_TEXT.endgameSearching+" "+(i?Math.round(i/n*100):0)+"%"}
+   });
+   const stats=found?.best?.stats||found?.base;
+   const plan=found?.best||found?.start;
+   if(stats?.team&&plan?.cells){
+    profile.endgameTeamDps=stats.team;
+    profile.endgameFocus=found.focus;
+    profile.endgameFocusDps=stats.focus;
+    profile.endgameRows=plan.rows;
+    profile.endgameFormation={cells:plan.cells,elements:plan.elements};
+    try{localStorage.setItem(QA_ENDGAME_KEY,JSON.stringify({v:ENDGAME_TEMPLATE_VERSION,sig,team:stats.team,
+     focus:found.focus,focusDps:stats.focus,rows:plan.rows,cells:plan.cells,elements:plan.elements}))}catch{}
+   }
+  }catch(error){console.warn("QoL endgame formation",error)}
+ }
  return true;
 }
  function renderEnd(){
@@ -333,8 +369,12 @@ async function ensureCultivation(){
   if(!profile){endNote.textContent=QA_TEXT.cultivating;return}
   const ids=Object.keys(profile.dps||{});
   const top=ids.map(id=>({id,dps:profile.dps[id]})).sort((a,b)=>b.dps-a.dps||(a.id<b.id?-1:a.id>b.id?1:0))[0];
-  const share=top&&profile.total>0?" · "+Math.round(top.dps/profile.total*100)+"%":"";
-  endNote.textContent=QA_TEXT.endNote+QA_TEXT.only+QA_TEXT.endTotal+" "+compactNumber(profile.total)+QA_TEXT.only+QA_TEXT.endTop+" "+(top?nameOf(top.id):QA_TEXT.none)+share;
+  const carry=profile.endgameFocus&&profile.dps?.[profile.endgameFocus]?profile.endgameFocus:top?.id;
+  const carryDps=carry?profile.dps[carry]:0;
+  const total=profile.endgameTeamDps||profile.total;
+  const share=carryDps>0?" · "+Math.round(carryDps/profile.total*100)+"%":"";
+  const label=profile.endgameTeamDps?QA_TEXT.endTeam:QA_TEXT.endTotal;
+  endNote.textContent=QA_TEXT.endNote+QA_TEXT.only+label+" "+compactNumber(total)+QA_TEXT.only+QA_TEXT.endTop+" "+(carry?nameOf(carry):QA_TEXT.none)+share;
  }
  function normal(){const s=state();return s.battleMode==="normal"&&!s.endingOpen&&!s.challengeSelecting}
 
