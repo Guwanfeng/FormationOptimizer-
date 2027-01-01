@@ -56,7 +56,7 @@
 
 | 安装包 | 用途 |
 | --- | --- |
-| [`StarlitQoL-v1.3.7-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.7-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
+| [`StarlitQoL-v1.3.8-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.3.8-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
 | [`FormationOptimizer-zh-CN-Windows-x64.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/FormationOptimizer-zh-CN-Windows-x64.zip) | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
 
 全部版本见 [Releases](https://github.com/Guwanfeng/FormationOptimizer-/releases)，文件校验值见 [SHA-256 校验值](#sha-256-校验值)。
@@ -66,7 +66,7 @@
 需要先安装 [Starlit Archive Modloader](https://github.com/xKittyNyaa/Starlit-Archive-Modloader)（作者 [xKittyNyaa](https://github.com/xKittyNyaa)，免费开源）。
 
 1. 完全关闭游戏。
-2. 把 `StarlitQoL-v1.3.7-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
+2. 把 `StarlitQoL-v1.3.8-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
    或者解压后，把 `starlit-qol-toolkit` 文件夹复制到  
    `文档\Starlit Archive Modloader\Mods\`。
 3. 在 Mods 页面确认 **Starlit QoL Toolkit 编队优化器（汉化增强）** 已启用。
@@ -118,7 +118,7 @@ Modloader 用户还可以在 `文档\Starlit Archive Modloader\Save Backups` 中
 | **自动刷房间访客** | 开 | 依次展示并记录所有缺失的房间访客画面（窗边 → CD 架 → 蒲团），直到访客图鉴完整。只在主界面空闲时进行：整轮只打开一次房间，结束后自动关闭；全部记录完后不会再打开 |
 | **全员推荐装备** | 开 | 每 60 秒运行一次，与游戏内「全员推荐装备」相同的估算，逐人换上更优的武器与宝石；**不会把专属装备换成普通装备** |
 | **分解装备** | 开 | 每 30 秒分解所选品质（默认 ≤Q3）及以下、未受保护的装备；已装备、已锁定、重铸中、专属与 Q7 装备不会被动；可勾选是否包含未读（NEW），默认包含。分解所得法力按角色结算 |
-| **自动使用灵药** | **关** | 每 60 秒领取灵药井的灵药，库存变化或超过 10 分钟时按 **终局固有强度边际增益最大** 自动分配；也可在面板中点 **计算并分配**，查看方案再决定 **应用分配** 或 **放弃** |
+| **自动使用灵药** | **关** | 每 60 秒领取灵药井的灵药，库存变化或超过 10 分钟时按 **终局最优编队下的全队伤害边际增益最大** 自动分配（计入能力赋予类辅助转交给目标格主 C 的加成）；也可在面板中点 **计算并分配**，查看方案再决定 **应用分配** 或 **放弃** |
 
 ### 终局强度与终局最大伤害（资源培养口径）
 
@@ -131,7 +131,7 @@ QoL 自动化里与资源有关的功能（灵药、最爱、房间铭牌 / CD�
 
 面板顶部会显示 **终局全队最大伤害**（游戏真实模拟器在终局卡池上搜索编队得到，首次计算需要数分钟，按角色与天顶面板缓存，之后秒开；编队本身不展示）与 **终局最高伤害** 角色。培养排序只由已拥有的角色、天顶面板与可切换属性决定，因此稳定不变。
 
-**灵药分配**：对 4 种灵药（攻击、速度、暴击率、暴击倍率）逐轮贪心：每轮对每个角色试分配当前可用数量，用游戏自带的终局估算（含自身能力与最佳共鸣）计算其固有强度的实际增量，取增量最大者；不依赖任何队伍模拟。
+**灵药分配**：对 4 种灵药（攻击、速度、暴击率、暴击倍率）逐轮贪心：以缓存的 **终局最优编队** 为培养对象，用游戏自带的终局估算计算「全队伤害」的实际增量——既算角色自身提升，也算 **能力赋予类辅助**（如攻击 / 速度 / 暴击 / 全属性转交）通过参考属性 × 能力倍率 × 覆盖率把灵药转交给目标格主 C 的收益，并按目标格、扩展格与缩放系数精确折算。因此当辅助能在终局编队里把一瓶灵药放大成更多主 C 伤害时，灵药会优先给她，而不是一律先喂主 C。分配口径不依赖当前实际编队与玩家练度。
 
 > [!CAUTION]
 > **灵药使用后永久生效，无法退回。** 因此「自动使用灵药」默认关闭；手动点「计算并分配」时只会先显示方案，确认后才会真正消耗。  
@@ -252,12 +252,12 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 ## SHA-256 校验值
 
-下载完成后可核对以下校验值（对应 v1.3.7-zh.1 发布包）：
+下载完成后可核对以下校验值（对应 v1.3.8-zh.1 发布包）：
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `2642e7e7461e98703fc1d65a8a2cb7cd4d9b9b775cba54207907e7d2a4444412` |
-| `StarlitQoL-v1.3.7-Modloader-zh-CN.zip` | `0ac0db174bbbf2fe5e64f72f7cf0c0fa25e7ffdb13213031656a320434dc7c55` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `34c79380b353d6d72618a45693000e0947a4090b1885213380e6c3b95011c0cc` |
+| `StarlitQoL-v1.3.8-Modloader-zh-CN.zip` | `1b886d2de4f6b8e251bd6228d5354fc560ee7c309e103f9bb4f534ff0b064cfa` |
 
 其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `982fd9f828a09bae918a5e68a032528a7f4ee407312d231d34b08c4453a045a6`。
 
