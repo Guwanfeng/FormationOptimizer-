@@ -64,7 +64,7 @@
 
 | 安装包 | 用途 |
 | --- | --- |
-| [`StarlitQoL-v1.4.2-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.4.2-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
+| [`StarlitQoL-v1.4.3-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.4.3-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
 | [`FormationOptimizer-zh-CN-Windows-x64.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/FormationOptimizer-zh-CN-Windows-x64.zip) | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
 
 全部版本见 [Releases](https://github.com/Guwanfeng/FormationOptimizer-/releases)，文件校验值见 [SHA-256 校验值](#sha-256-校验值)。
@@ -74,7 +74,7 @@
 需要先安装 [Starlit Archive Modloader](https://github.com/xKittyNyaa/Starlit-Archive-Modloader)（作者 [xKittyNyaa](https://github.com/xKittyNyaa)，免费开源）。
 
 1. 完全关闭游戏。
-2. 把 `StarlitQoL-v1.4.2-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
+2. 把 `StarlitQoL-v1.4.3-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
    或者解压后，把 `starlit-qol-toolkit` 文件夹复制到  
    `文档\Starlit Archive Modloader\Mods\`。
 3. 在 Mods 页面确认 **Starlit QoL Toolkit 编队优化器（汉化增强）** 已启用。
@@ -287,14 +287,14 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 ## SHA-256 校验值
 
-下载完成后可核对以下校验值（对应 v1.4.2-zh.1 发布包）：
+下载完成后可核对以下校验值（对应 v1.4.3-zh.1 发布包）：
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `e1c82f4eae3c1946a3ad1c893a7a493b303e6f93a8f7fe5ad386752f37156db2` |
-| `StarlitQoL-v1.4.2-Modloader-zh-CN.zip` | `abcda63cae4a1bcbf666ae8998fcd403d809f5fd8183a00fed1a3a4fe794eb8b` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `819c8b221c8da4b1842835a4ff519a108c09b8eca94af44dceaf62377ab035ea` |
+| `StarlitQoL-v1.4.3-Modloader-zh-CN.zip` | `663a5435b7da009058375f4828fe71f27101c305b0bc2952be664f7fbea033b4` |
 
-其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `b71515d48a287149d483eca57e74ab50cbd5dc979142ef13ed3c84edf8d3ca97`。
+其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `b997905e95768dabb72ccb5aec3ca1b9c68ab2bdaee23d857453ea3f66d9ab06`。
 
 ---
 
