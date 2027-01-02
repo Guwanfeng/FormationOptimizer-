@@ -48,6 +48,7 @@
 | **签名宝石隐藏覆盖（1.4.4）** | 签名宝石的额外目标（如右下格命中）计入零浪费合法性判定与收益矩阵；「看向主 C 旁边每一格」不再遗漏 |
 | **可读大数格式** | 深度优化百分比与总伤害同口径；`>=1e21` 的伤害不再显示成 `e+29B` 之类，统一用 `×61.1M` 等可读单位 |
 | **允许浪费**（开关，默认关） | 编队界面「深度优化」工具条新增。开启后接受带「浪费的对象」的站位并显示「浪费 N」，在少浪费与更高 DPS 之间取舍；关闭时仍只接受零浪费方案 |
+| **自动奥义**（开关，默认开，45 封印解锁后出现） | 普通战斗界面的「奥義」计量条上方新增。计量条充满且游戏允许发动时自动按下，并按奥义转轮默认顺位（上次使用 → 使用最多 → 初始伙伴）安排角色释放；未解锁、FEVER / 演出 / 弹窗期间不会触发，开关状态会被记住 |
 | **自动 FEVER**（开关，默认开） | 普通战斗界面 FEVER 计量条上方新增。计量条充满且游戏允许发动时自动按下，效果与手动点击完全相同（6 场掉落 ×100、伤害 ×3）；FEVER 未解锁、挑战模式或演出中不会触发 |
 | **终局强度与终局伤害口径（自动主力 / 资源培养 / 最大伤害）** | 每个角色的「终局强度」= Lv 999 + 「迈向天顶」升星面板 + 各自最佳 Q7 装备模板 + **自身能力（经 Q7 放大与覆盖率加权）** + **该角色最佳可用元素共鸣**（光可通配任意共鸣行，可切换属性按最优取值），仍使用游戏自带的单体估算；**队友支援、徽章板、星图、房间、灵药、最爱时间、收藏与当前站位均不参与排名**。自动主力取固有强度前 3 名各跑一遍完整搜索并按所选目标验证结果择优；「终局全队最大伤害」则由游戏真实模拟器在终局卡池（Lv 999 + 天顶面板 + 最佳 Q7 模板、清空练度与收藏）上搜索最优编队（位置、主 C / 副 C、属性切换与共鸣）得出，编队不展示，结果按角色与天顶面板缓存。终局主 C 与灵药、最爱、房间、星球、收集目标、抽取伙伴全部按这份稳定排序培养 |
 | **幸运转轮默认开启** | 对手搜索的「幸运转轮」开关默认开启（可手动关闭，选择会被记住）。开关只切换模式、不会自己开始搜索；**进入游戏后主界面空闲时自动开始一次搜索**（与手动点「搜索」相同：未选对手时按幸运转轮匹配，已选对手时同时要求对手与幸运转轮匹配），点「停止」后不会自己重启 |
@@ -64,7 +65,7 @@
 
 | 安装包 | 用途 |
 | --- | --- |
-| [`StarlitQoL-v1.4.4-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.4.4-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
+| [`StarlitQoL-v1.4.5-Modloader-zh-CN.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/StarlitQoL-v1.4.5-Modloader-zh-CN.zip) | **推荐** · Starlit Archive Modloader 专用（可与其它 Mod 共存） |
 | [`FormationOptimizer-zh-CN-Windows-x64.zip`](https://github.com/Guwanfeng/FormationOptimizer-/releases/latest/download/FormationOptimizer-zh-CN-Windows-x64.zip) | 独立启动器（`FormationOptimizer.exe` + 中文说明） |
 
 全部版本见 [Releases](https://github.com/Guwanfeng/FormationOptimizer-/releases)，文件校验值见 [SHA-256 校验值](#sha-256-校验值)。
@@ -74,7 +75,7 @@
 需要先安装 [Starlit Archive Modloader](https://github.com/xKittyNyaa/Starlit-Archive-Modloader)（作者 [xKittyNyaa](https://github.com/xKittyNyaa)，免费开源）。
 
 1. 完全关闭游戏。
-2. 把 `StarlitQoL-v1.4.4-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
+2. 把 `StarlitQoL-v1.4.5-Modloader-zh-CN.zip` **直接拖进 Modloader 窗口**；  
    或者解压后，把 `starlit-qol-toolkit` 文件夹复制到  
    `文档\Starlit Archive Modloader\Mods\`。
 3. 在 Mods 页面确认 **Starlit QoL Toolkit 编队优化器（汉化增强）** 已启用。
@@ -287,14 +288,14 @@ QoL 自动化面板中的 **自动刷房间访客**（默认开）。它利用�
 
 ## SHA-256 校验值
 
-下载完成后可核对以下校验值（对应 v1.4.4-zh.1 发布包）：
+下载完成后可核对以下校验值（对应 v1.4.5-zh.1 发布包）：
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `FormationOptimizer-zh-CN-Windows-x64.zip` | `307d51865ccd5c72fcc6733248fcfb8a00b884c8795d725d1a1651ddda68d247` |
-| `StarlitQoL-v1.4.4-Modloader-zh-CN.zip` | `a0a2535c76f1ad26d6a76c1abea3c33344e09870c5e0930728c86fb3916cb6d7` |
+| `FormationOptimizer-zh-CN-Windows-x64.zip` | `81ee3fd1bed185c4874d543ab341b1172f36a93ce68e99f462fa6c3bc40977c1` |
+| `StarlitQoL-v1.4.5-Modloader-zh-CN.zip` | `284589286bfdd2dd045fc40db4ea18e8f66cd404a7e9628c9fa0209c8861074c` |
 
-其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `0632e625bb5a030e64bba1f9509920daf4216c823da2f925a3bbc23a003a2b4b`。
+其中独立启动器包内的 `FormationOptimizer.exe` 校验值为 `dbf5c0e21b888f8d347aa342c4b28dea34bc31056bffc8362102785ec64b3cfe`。
 
 ---
 
